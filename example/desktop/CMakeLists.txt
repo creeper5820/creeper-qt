@@ -39,4 +39,5 @@ target_link_libraries(
     Qt6::Widgets
     Qt6::Network
     creeper-qt::widgets
+    creeper-qt::symbols::all
 )

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/widget.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/wrapper/dsl.hh"
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
 
 #include <concepts>
 #include <memory>
@@ -21,7 +21,9 @@ public:
 
     using QWidget::QWidget;
 
-    explicit CustomWidget(auto&&... args) { construct_with(std::forward<decltype(args)>(args)...); }
+    explicit CustomWidget(auto&&... args) {
+        construct_with(std::forward<decltype(args)>(args)...);
+    }
 
     std::unique_ptr<OnPaint> on_paint = nullptr;
 

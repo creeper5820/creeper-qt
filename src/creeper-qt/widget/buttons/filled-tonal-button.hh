@@ -1,8 +1,8 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/theme.hh"  // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/widget.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/theme.hh"  // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
 
 #include "filled-button.hh"
 
@@ -27,7 +27,6 @@ public:
             water_color = color_scheme.primary.lighter(130);
             setHoverColor(QColor { 255, 255, 255, 30 });
         }
-        water_color.setAlphaF(0.25);
         setWaterColor(water_color);
 
         update();

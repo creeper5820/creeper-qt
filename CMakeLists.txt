@@ -8,6 +8,7 @@ find_package(${QT_VERSION} REQUIRED COMPONENTS Widgets Network)
 find_package(Eigen3 REQUIRED)
 
 include(cmake/collect.cmake)
+include(cmake/symbols.cmake)
 
 # Widgets
 add_library(${PROJECT_NAME}-widgets ${WIDGETS_SOURCE})

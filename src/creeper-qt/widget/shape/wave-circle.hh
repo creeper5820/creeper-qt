@@ -1,11 +1,11 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/shape.hh"  // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/widget.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/shape.hh"  // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
+#include "creeper-qt/details/wrapper/forward-prop.hh"
 #include "creeper-qt/utility/solution/round-angle.hh"
-#include "creeper-qt/utility/wrapper/dsl.hh"
-#include "creeper-qt/utility/wrapper/forward_prop.hh"
 #include "creeper-qt/widget/shape/shape.hh"
 
 #include <qpainterpath.h>
@@ -20,7 +20,9 @@ class WaveCircle : public Shape, public DSL {
 public:
     using Shape::Shape;
 
-    explicit WaveCircle(auto&&... args) { construct_with(std::forward<decltype(args)>(args)...); }
+    explicit WaveCircle(auto&&... args) {
+        construct_with(std::forward<decltype(args)>(args)...);
+    }
 
     auto setFlangeNumber(uint8_t number) noexcept -> void {
         generate_request_ = true;

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/wrapper/dsl.hh"
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
 
 #include <qapplication.h>
 #include <qcoreapplication.h>
@@ -55,9 +55,17 @@ public:
 
 using init = Application;
 
-inline auto exec() { return ::QApplication::exec(); }
-inline auto quit() { return ::QApplication::quit(); }
+inline auto exec() {
+    return ::QApplication::exec();
+}
+inline auto quit() {
+    return ::QApplication::quit();
+}
 
-inline auto focusWidget() { return ::QApplication::focusWidget(); }
-inline auto focusObject() { return ::QApplication::focusObject(); }
+inline auto focusWidget() {
+    return ::QApplication::focusWidget();
+}
+inline auto focusObject() {
+    return ::QApplication::focusObject();
+}
 }

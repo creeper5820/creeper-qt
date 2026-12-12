@@ -1,7 +1,7 @@
 #pragma once
 
+#include "creeper-qt/details/wrapper/pimpl.hh"
 #include "creeper-qt/utility/theme/color-scheme.hh"
-#include "creeper-qt/utility/wrapper/pimpl.hh"
 
 #include <qwidget.h>
 
@@ -36,7 +36,9 @@ public:
     ///   to remove the associated handler.
     void appendHandler(const QObject* key, const Handler& handler);
 
-    auto appendHandler(color_scheme_setter_trait auto& widget) { appendHandler(&widget, widget); }
+    auto appendHandler(color_scheme_setter_trait auto& widget) {
+        appendHandler(&widget, widget);
+    }
     auto appendHandler(const QObject* key, color_scheme_setter_trait auto& widget) {
         const auto handler = [&widget](const ThemeManager& manager) {
             const auto color_mode = manager.colorMode();

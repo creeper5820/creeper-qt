@@ -1,8 +1,8 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/trait/widget.hh"
-#include "creeper-qt/utility/wrapper/dsl.hh"
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
+#include "creeper-qt/details/trait/widget.hh"
 
 #include <concepts>
 #include <functional>
@@ -43,7 +43,9 @@ class Group : public T,
 public:
     using T::T;
 
-    explicit Group(auto&&... args) { this->construct_with(std::forward<decltype(args)>(args)...); }
+    explicit Group(auto&&... args) {
+        this->construct_with(std::forward<decltype(args)>(args)...);
+    }
 
     std::vector<W*> widgets;
 

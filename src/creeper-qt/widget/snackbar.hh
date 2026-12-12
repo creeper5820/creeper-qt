@@ -1,19 +1,17 @@
 #pragma once
 
+#include "creeper-qt/details/api/helper/signal-injection.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/pro/text.hh"                // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/common.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/theme.hh"             // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/widget.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/token/snackbar/defaults.hh"
 #include "creeper-qt/details/token/snackbar/measurements.hh"
-#include "creeper-qt/utility/api/helper/signal-injection.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/pro/text.hh"                // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/common.hh"            // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/theme.hh"             // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/widget.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/wrapper/forward-prop.hh"
+#include "creeper-qt/details/wrapper/pimpl.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
-#include "creeper-qt/utility/wrapper/dsl.hh"
-#include "creeper-qt/utility/wrapper/forward_prop.hh"
-#include "creeper-qt/utility/wrapper/pimpl.hh"
-
-#include <qwidget.h>
 
 namespace creeper {
 
@@ -46,7 +44,6 @@ public:
     auto setText(const QString& text) -> void;
     auto text() const -> QString;
 
-    /// @brief action 按钮文本，空字符串表示没有 action
     auto setActionLabel(const QString& label) -> void;
     auto actionLabel() const -> QString;
 

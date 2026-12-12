@@ -1,16 +1,16 @@
 #pragma once
 
-#include "creeper-qt/utility/api/helper/signal-injection.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/helper/string.hh"           // IWYU pragma: keep
-#include "creeper-qt/utility/api/pro/text.hh"                // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/common.hh"            // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/theme.hh"             // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/widget.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/api/helper/signal-injection.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/helper/string.hh"           // IWYU pragma: keep
+#include "creeper-qt/details/api/pro/text.hh"                // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/common.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/theme.hh"             // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/widget.hh"            // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
+#include "creeper-qt/details/wrapper/forward-prop.hh"
+#include "creeper-qt/details/wrapper/pimpl.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
-#include "creeper-qt/utility/wrapper/dsl.hh"
-#include "creeper-qt/utility/wrapper/forward_prop.hh"
-#include "creeper-qt/utility/wrapper/pimpl.hh"
 
 #include <qlineedit.h>
 
@@ -71,7 +71,9 @@ public:
         int supporting_text_and_character_counter_top_padding = 4;
         int supporting_text_and_character_counter_row_padding = 16;
 
-        auto iconSize() const { return QSize { icon_rect_size, icon_rect_size }; }
+        auto iconSize() const {
+            return QSize { icon_rect_size, icon_rect_size };
+        }
 
         friend auto dsl_invoke(BasicTextField& self, const Measurements& measurements) -> void {
             self.setMeasurements(measurements);

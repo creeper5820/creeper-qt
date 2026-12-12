@@ -1,10 +1,10 @@
 #pragma once
 
-#include "creeper-qt/utility/api/scope/common.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/api/scope/layout.hh" // IWYU pragma: keep
-#include "creeper-qt/utility/trait/widget.hh"
-#include "creeper-qt/utility/wrapper/dsl.hh"
-#include "creeper-qt/utility/wrapper/forward_prop.hh"
+#include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
+#include "creeper-qt/details/api/scope/layout.hh" // IWYU pragma: keep
+#include "creeper-qt/details/dsl/core.hh"
+#include "creeper-qt/details/trait/widget.hh"
+#include "creeper-qt/details/wrapper/forward-prop.hh"
 
 #include <qgridlayout.h>
 
@@ -34,7 +34,9 @@ public:
             , align { align } { }
     };
 
-    explicit Grid(auto&&... args) { construct_with(std::forward<decltype(args)>(args)...); }
+    explicit Grid(auto&&... args) {
+        construct_with(std::forward<decltype(args)>(args)...);
+    }
 };
 
 namespace grid::pro {
