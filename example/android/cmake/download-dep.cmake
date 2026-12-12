@@ -33,27 +33,4 @@ if(NOT EXISTS "${_desktop_dir}")
         COMMAND_ERROR_IS_FATAL ANY)
 endif()
 
-# 图标字体：Material Icons Round / Outlined，供应用资源打包
-set(_font_base_url
-    "https://raw.githubusercontent.com/google/material-design-icons/master/font")
-
-file(MAKE_DIRECTORY "${FONT_ROOT}")
-
-foreach(_font_name IN ITEMS MaterialIconsRound-Regular MaterialIconsOutlined-Regular)
-    set(_font_url "${_font_base_url}/${_font_name}.otf")
-    set(_font_file "${FONT_ROOT}/${_font_name}.otf")
-
-    if(NOT EXISTS "${_font_file}")
-        file(DOWNLOAD "${_font_url}" "${_font_file}" STATUS _font_status)
-        list(GET _font_status 0 _font_status_code)
-        if(NOT _font_status_code EQUAL 0)
-            file(REMOVE "${_font_file}")
-            list(GET _font_status 1 _font_status_message)
-            message(FATAL_ERROR
-                "下载图标字体失败（${_font_status_code}）：${_font_status_message}\n${_font_url}")
-        endif()
-    endif()
-endforeach()
-
 message(STATUS "Qt 安装完成：${_android_dir}")
-message(STATUS "图标字体就绪：${FONT_ROOT}")

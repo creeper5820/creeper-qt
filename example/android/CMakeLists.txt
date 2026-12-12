@@ -72,27 +72,13 @@ endif()
         QT_ANDROID_COMPILE_SDK_VERSION ${ANDROID_COMPILE_SDK_VERSION}
     )
 
-    set(FONT_FILES
-        "${TOOLCHAIN_DIR}/fonts/MaterialIconsRound-Regular.otf"
-        "${TOOLCHAIN_DIR}/fonts/MaterialIconsOutlined-Regular.otf"
-    )
-    foreach(font_file IN LISTS FONT_FILES)
-        if(NOT EXISTS "${font_file}")
-            message(FATAL_ERROR "缺少图标字体：请先执行 cmake --workflow --preset download-dep")
-        endif()
-    endforeach()
-
-    qt_add_resources(${PROJECT_NAME} "fonts"
-        PREFIX "/fonts"
-        BASE "${TOOLCHAIN_DIR}/fonts"
-        FILES ${FONT_FILES}
-    )
-
     target_link_libraries(
         ${PROJECT_NAME} PRIVATE
         Qt6::Widgets
         Qt6::Network
         creeper-qt::widgets
+        creeper-qt::symbols::rounded
+        creeper-qt::symbols::outlined
     )
 
     return()
@@ -107,7 +93,6 @@ set(SDK_ROOT "${TOOLCHAIN_DIR}/android-sdk")
 set(QT_ROOT "${TOOLCHAIN_DIR}/Qt")
 set(AQT_ENV "${TOOLCHAIN_DIR}/aqt-env")
 set(HOME_ROOT "${TOOLCHAIN_DIR}/home")
-set(FONT_ROOT "${TOOLCHAIN_DIR}/fonts")
 
 # 系统镜像名含分号，转义后作为单个参数传递
 string(REPLACE ";" "$<SEMICOLON>" ANDROID_EMU_IMAGE_ARG "${ANDROID_EMU_IMAGE}")
@@ -126,7 +111,6 @@ set(DOWNLOAD_ARGS
     -DQT_ROOT=${QT_ROOT}
     -DAQT_ENV=${AQT_ENV}
     -DHOME_ROOT=${HOME_ROOT}
-    -DFONT_ROOT=${FONT_ROOT}
 )
 
 add_custom_target(download-sdk
@@ -137,7 +121,7 @@ add_custom_target(download-sdk
 )
 
 add_custom_target(download-dep
-    COMMENT "安装 Qt for Android 与图标字体"
+    COMMENT "安装 Qt for Android"
     COMMAND ${CMAKE_COMMAND} ${DOWNLOAD_ARGS} -P "${ANDROID_DIR}/cmake/download-dep.cmake"
     USES_TERMINAL
     VERBATIM

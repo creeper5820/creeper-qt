@@ -15,6 +15,10 @@ install(
         PATTERN "*.hh"
         PATTERN "*.impl.hh" EXCLUDE
 )
+install(
+    FILES "cmake/symbols.cmake"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/cmake"
+)
 
 # 导出 Targets 文件
 install(

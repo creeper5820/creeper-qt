@@ -326,8 +326,7 @@ auto main(int argc, char** argv) -> int {
         app::pro::Complete { argc, argv },
     };
 
-    for (const auto* font :
-        { ":/fonts/MaterialIconsRound-Regular.otf", ":/fonts/MaterialIconsOutlined-Regular.otf" })
+    for (const auto* font : { CREEPER_QT_SYMBOLS_ROUNDED, CREEPER_QT_SYMBOLS_OUTLINED })
         if (QFontDatabase::addApplicationFont(font) == -1)
             qWarning() << "无法加载图标字体：" << font;
 

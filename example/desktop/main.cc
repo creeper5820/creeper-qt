@@ -1,9 +1,6 @@
 /// 关于图标：
-///     本示例所使用的 ICON 为 Google 提供的 Material Icons Round
-///     字体，为正常显示，需要先下载字体并安装：
-///     https://github.com/material-icons/material-icons-font/tree/master/font
-///     如果使用 Arch Linux，则可以通过 AUR 安装：ttf-material-icons-git，
-///     使用其他 Nerd Font 也是可以的
+///     本示例打包 Google 提供的 Material Symbols 字体，
+///     启动时会从 Qt 资源中加载字体文件。
 
 #include <creeper-qt/creeper-qt.hh>
 
@@ -26,6 +23,15 @@ auto main(int argc, char** argv) -> int {
     app::init {
         Complete { argc, argv },
     };
+
+    constexpr std::array kFonts {
+        CREEPER_QT_SYMBOLS_OUTLINED,
+        CREEPER_QT_SYMBOLS_ROUNDED,
+        CREEPER_QT_SYMBOLS_SHARP,
+    };
+    for (const auto* font : kFonts)
+        if (QFontDatabase::addApplicationFont(font) == -1)
+            qWarning() << "无法加载图标字体：" << font;
 
     auto final_index = std::uint8_t { 1 };
     auto stack_index = std::make_shared<MutableUInt8>();
