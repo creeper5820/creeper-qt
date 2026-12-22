@@ -160,7 +160,7 @@ struct AssetCenter : creeper::Widget {
         qDebug() << "[AssetCenter] Proxy configured:" << host_qstr << ":" << port;
     }
 
-    auto component() noexcept {
+    auto Component() noexcept {
         using namespace creeper;
         return new Row {
             row::pro::Margin { 0 },
@@ -229,6 +229,6 @@ struct AssetCenter : creeper::Widget {
 
     explicit AssetCenter(creeper::ThemeManager& manager) noexcept
         : manager { manager } {
-        creeper::Widget::setLayout(component());
+        creeper::Widget::setLayout(Component());
     }
 };

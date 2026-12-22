@@ -31,7 +31,7 @@ struct DisplayBoard::Impl {
         label = QString { "%1 / %2" }.arg(index.get() + 1).arg(kCount);
     }
 
-    auto build(ThemeManager& manager) noexcept -> Col* {
+    auto BoardComponent(ThemeManager& manager) noexcept -> Col* {
         namespace cp  = col::pro;
         namespace rp  = row::pro;
         namespace ibp = icon_button::pro;
@@ -127,7 +127,7 @@ DisplayBoard::DisplayBoard() = default;
 DisplayBoard::DisplayBoard(ThemeManager& manager)
     : DisplayBoard { } {
     bindThemeManager(manager);
-    setLayout(pimpl->build(manager));
+    setLayout(pimpl->BoardComponent(manager));
 }
 
 DisplayBoard::~DisplayBoard() = default;

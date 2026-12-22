@@ -61,9 +61,10 @@ description: 在 creeper-qt 中按 Material Design 3 规格实现或审查组件
 ## 5. 绘制
 
 - 用一棵 `DrawHere` 树表达整个画面，先算值再进树；`Box` 负责对齐，`Surface` 负责嵌套局部坐标系，`If` 负责条件裁剪。
-- 形状使用 `Rect`、`Ellipse`、`Line`；`Rect` 通过 `radius_tl / radius_tr / radius_br / radius_bl` 表达圆角。
+- 形状使用 `SimpleRect`、`Rect`、`Ellipse`、`Line`；四角等圆角用 `SimpleRect::radius`，独立圆角用 `Rect` 的 `radius_tl / radius_tr / radius_br / radius_bl`。
 - 自定义节点需满足 `details::DrawUnit`；路径使用相对坐标，位置交给 `Box` 和 `Surface`。
-- 自定义 UI 类型采用大写开头，优先继承现有节点并通过构造函数配置；UI 对象使用 `{}` 构造，`State` 等具名配置展开为多行。
+- 函数参数仅需传递 Drawable 对象时，优先写成缩写约束形参 `const drawable::details::DrawUnit auto&`（如 `ButtonSurface(..., const drawable::details::DrawUnit auto& child)`），而不是展开 `template <details::DrawUnit U>`。
+- 返回组件对象或 Drawable 对象的类型与函数均采用大写开头（PascalCase）且集中声明在一起；自定义 Drawable 优先继承现有节点并通过构造函数配置；UI 对象使用 `{}` 构造，`State` 等具名配置多字段时展开为多行、单字段时不换行。
 - 不在节点树外手动调用 painter 的绘制或变换接口；动画只负责计算当前帧参数。
 - 转发到 `Impl` 的实现不含逻辑，参数原样转发。
 - focus ring 只在键盘焦点（`Tab`/`BacktabFocusReason`）显示（focus-visible）。

@@ -115,17 +115,14 @@ auto paint_xxx(QPaintEvent*) -> void {
               .size   = measurements.content_size,
               .origin = content_origin,
             },
-            Rect { ///< 不同参数组用空行划分，增加可读性
+            SimpleRect { ///< 不同参数组用空行划分，增加可读性
               .size  = measurements.content_size,
               .color = colors.container,
 
               .outline_color = colors.outline,
               .outline_width = measurements.outline_width,
 
-              .radius_tl = measurements.radius,
-              .radius_tr = measurements.radius,
-              .radius_br = measurements.radius,
-              .radius_bl = measurements.radius,
+              .radius = measurements.radius,
             },
             If {
               show_ellipse,
@@ -143,10 +140,12 @@ auto paint_xxx(QPaintEvent*) -> void {
 ### 命名与构造
 
 - 形状主体颜色使用 `color`；描边使用对称的 `outline_color / outline_width`。
-- 四角圆角使用 `radius_tl / radius_tr / radius_br / radius_bl`，按顺时针方向阅读。
-- 返回 UI 对象的自定义类型采用大写开头。优先继承现有节点，并通过构造函数参数完成配置，而不是编写小写工厂函数。
+- 四角等圆角优先使用 `SimpleRect` 的 `radius`；需要四角独立圆角时使用 `Rect` 的 `radius_tl / radius_tr / radius_br / radius_bl`，按顺时针方向阅读。
+- 返回组件对象或 Drawable 对象的类型与函数均采用大写开头（PascalCase），并且集中声明在一起。
+- 自定义 Drawable 节点优先继承现有节点并通过构造函数参数完成配置。
+- 函数参数仅需传递 Drawable 对象（`drawable::details::DrawUnit`）时，优先使用缩写约束形参 `const drawable::details::DrawUnit auto&`，而不是展开 `template <drawable::details::DrawUnit U>`；该约定仅用于 `DrawUnit`。
 - UI 对象统一使用 `{}` 构造。
-- `State` 等具名配置必须展开为多行，不写成单行。
+- `State` 等具名配置多字段时展开为多行，单字段时不换行（不加尾逗号）。
 - 无名构造参数只要求使用 `{}`，不强制添加具名字段或参数末尾逗号。
 - 只有一个条件时不要使用提前返回；使用正向 `if` 或条件表达式，让主流程保持直观。
 

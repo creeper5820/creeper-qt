@@ -150,17 +150,14 @@ struct IconButton::Impl {
                 .size   = container_rect.size(),
                 .origin = container_rect.topLeft(),
               },
-              Rect {
+              SimpleRect {
                 .size  = container_rect.size(),
                 .color = color_container,
 
                 .outline_color = color_outline,
                 .outline_width = kOutlineWidth,
 
-                .radius_tl = container_radius,
-                .radius_tr = container_radius,
-                .radius_br = container_radius,
-                .radius_bl = container_radius,
+                .radius = container_radius,
               },
             },
             water_ripple,
@@ -182,14 +179,11 @@ struct IconButton::Impl {
                 .size   = container_rect.size(),
                 .origin = container_rect.topLeft(),
               },
-              Rect {
+              SimpleRect {
                 .size  = container_rect.size(),
                 .color = hover_color,
 
-                .radius_tl = container_radius,
-                .radius_tr = container_radius,
-                .radius_br = container_radius,
-                .radius_bl = container_radius,
+                .radius = container_radius,
               },
             },
         };

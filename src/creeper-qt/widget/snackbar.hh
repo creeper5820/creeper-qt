@@ -10,7 +10,6 @@
 #include "creeper-qt/details/token/snackbar/measurements.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
 #include "creeper-qt/details/wrapper/indirect.hh"
-#include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
 namespace creeper {
@@ -66,21 +65,8 @@ Q_SIGNALS:
     auto dismissed() -> void;
 
 protected:
-    auto resizeEvent(QResizeEvent* event) -> void override;
-    auto changeEvent(QEvent* event) -> void override;
-
-    auto enterEvent(qt::EnterEvent* event) -> void override;
-    auto leaveEvent(QEvent* event) -> void override;
-    auto mouseMoveEvent(QMouseEvent* event) -> void override;
-    auto mousePressEvent(QMouseEvent* event) -> void override;
-    auto mouseReleaseEvent(QMouseEvent* event) -> void override;
-
-    auto focusInEvent(QFocusEvent* event) -> void override;
-    auto focusOutEvent(QFocusEvent* event) -> void override;
+    auto event(QEvent* event) -> bool override;
     auto focusNextPrevChild(bool next) -> bool override;
-    auto keyPressEvent(QKeyEvent* event) -> void override;
-    auto keyReleaseEvent(QKeyEvent* event) -> void override;
-
     auto paintEvent(QPaintEvent* event) -> void override;
 
 private:

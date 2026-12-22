@@ -211,14 +211,11 @@ public:
                 .size   = handle_rectangle.size(),
                 .origin = handle_rectangle.topLeft(),
               },
-              Rect {
+              SimpleRect {
                 .size  = handle_rectangle.size(),
                 .color = handle_color,
 
-                .radius_tl = handle_radius,
-                .radius_tr = handle_radius,
-                .radius_br = handle_radius,
-                .radius_bl = handle_radius,
+                .radius = handle_radius,
               },
             },
         };

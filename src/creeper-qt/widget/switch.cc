@@ -228,17 +228,14 @@ struct Switch::Impl {
                   .size   = size_track,
                   .origin = { },
                 },
-                Rect {
+                SimpleRect {
                   .size  = size_track,
                   .color = from_vector4(track),
 
                   .outline_color = from_vector4(outline),
                   .outline_width = outline_width,
 
-                  .radius_tl = track_radius,
-                  .radius_tr = track_radius,
-                  .radius_br = track_radius,
-                  .radius_bl = track_radius,
+                  .radius = track_radius,
                 },
                 Surface {
                   {

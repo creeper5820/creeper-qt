@@ -50,16 +50,13 @@ public:
             painter.setClipping(false);
             DrawHere {
                 painter,
-                Rect {
+                SimpleRect {
                   .size = self.size(),
 
                   .outline_color = border_color,
                   .outline_width = border_width,
 
-                  .radius_tl = radius,
-                  .radius_tr = radius,
-                  .radius_br = radius,
-                  .radius_bl = radius,
+                  .radius = radius,
                 },
             };
         }

@@ -1,172 +1,130 @@
 #include "snackbar.hh"
 
+#include "creeper-qt/details/drawable/core.hh"
+#include "creeper-qt/details/drawable/layout/box.hh"
+#include "creeper-qt/details/drawable/layout/surface.hh"
+#include "creeper-qt/details/drawable/logic/if.hh"
+#include "creeper-qt/details/drawable/shape/custom.hh"
+#include "creeper-qt/details/drawable/shape/rect.hh"
+#include "creeper-qt/details/drawable/shape/text.hh"
 #include "creeper-qt/details/token/sys/font.hh"
 #include "creeper-qt/details/token/sys/shadow.hh"
 #include "creeper-qt/utility/animation/animatable.hh"
 #include "creeper-qt/utility/animation/state/tween.hh"
 #include "creeper-qt/utility/animation/transition.hh"
-#include "creeper-qt/utility/painter/container.hh"
-#include "creeper-qt/utility/painter/shape.hh"
 
 #include <qevent.h>
 #include <qfontmetrics.h>
 #include <qpainter.h>
-#include <qpainterpath.h>
 #include <qpointer.h>
 #include <qtextlayout.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <memory>
+#include <utility>
 
-using namespace creeper;
-using Defaults = Snackbar::Defaults;
+namespace creeper {
 
-namespace {
+struct Snackbar::Impl {
+    using Tween = TransitionValue<TweenState<double>>;
 
-enum class Button { NONE, ACTION, DISMISS };
+    enum class Button : int { ACTION = 0, DISMISS = 1, NONE = -1 };
 
-/// @brief 固定行高的多行正文，行内按 Compose 的 LineHeightStyle.Alignment.Center 居中
-struct Paragraph {
-    QTextLayout layout;
-    int width       = -1;
-    int lines       = 1;
-    int line_height = 0;
-    int baseline    = 0;
-    bool has_layout = false;
+    /// @brief 固定行高的多行正文，行内按 Compose 的 LineHeightStyle.Alignment.Center 居中
+    struct Paragraph {
+        QTextLayout layout;
+        int width       = -1;
+        int lines       = 1;
+        int line_height = 0;
+        int baseline    = 0;
 
-    auto set(const QString& text, const Font& font) -> void {
-        layout.setText(text);
-        layout.setFont(font);
+        auto set(const QString& text, const Font& font) -> void {
+            layout.setText(text);
+            layout.setFont(font);
 
-        auto option = QTextOption { };
-        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        layout.setTextOption(option);
+            auto option = QTextOption { };
+            option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+            layout.setTextOption(option);
 
+            line_height = static_cast<int>(std::round(font.line_height));
+            baseline    = font_baseline(font);
+            width       = -1;
+        }
+
+        auto relayout(int max_width) -> void {
+            if (width == max_width)
+                return;
+
+            const auto metrics   = QFontMetricsF { layout.font() };
+            const auto glyph_top = (line_height - (metrics.ascent() + metrics.descent())) / 2;
+
+            lines = 0;
+            layout.beginLayout();
+            for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+                line.setLineWidth(std::max(max_width, 0));
+                line.setPosition(QPointF { 0, lines * line_height + glyph_top });
+                ++lines;
+            }
+            layout.endLayout();
+
+            lines = std::max(lines, 1);
+            width = max_width;
+        }
+
+        auto height() const -> int {
+            return lines * line_height;
+        }
+
+        auto last_baseline() const -> int {
+            return (lines - 1) * line_height + baseline;
+        }
+    };
+
+    struct Geometry {
+        QRect surface;
+        QPoint text;
+        QRect action;
+        QRect dismiss;
+        int height = 0;
+    };
+
+    static auto font_baseline(const Font& font) -> int {
         const auto metrics = QFontMetricsF { font };
-        line_height        = static_cast<int>(std::round(font.line_height));
-        baseline           = static_cast<int>(std::round(
+        return static_cast<int>(std::round(
             (font.line_height - (metrics.ascent() + metrics.descent())) / 2 + metrics.ascent()));
-
-        width      = -1;
-        has_layout = false;
     }
-
-    auto relayout(int max_width) -> void {
-        if (has_layout && width == max_width) return;
-
-        const auto metrics   = QFontMetricsF { layout.font() };
-        const auto glyph_top = (line_height - (metrics.ascent() + metrics.descent())) / 2;
-
-        lines = 0;
-        layout.beginLayout();
-        for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
-            line.setLineWidth(std::max(max_width, 0));
-            line.setPosition(QPointF { 0, lines * line_height + glyph_top });
-            ++lines;
-        }
-        layout.endLayout();
-        lines = std::max(lines, 1);
-
-        width      = max_width;
-        has_layout = true;
-    }
-
-    auto height() const -> int {
-        return lines * line_height;
-    }
-    auto first_baseline() const -> int {
-        return baseline;
-    }
-    auto last_baseline() const -> int {
-        return (lines - 1) * line_height + baseline;
-    }
-};
-
-struct Geometry {
-    QRect surface;
-    QPoint text;
-    QRect action;
-    QRect dismiss;
-    int height = 0;
-};
-
-struct Graphics {
-    /// @brief 绘制 Paragraph 的节点
-    struct SupportingText {
-        qt::point origin { };
-        qt::size size { };
-        const QTextLayout* layout = nullptr;
-        qt::color color           = Qt::black;
-
-        auto operator()(qt::painter& painter) const noexcept -> void {
-            painter.save();
-            painter.setPen(color);
-            layout->draw(&painter, origin);
-            painter.restore();
-        }
-    };
-
-    /// @brief Icons.Filled.Close，24×24 视口
-    struct CloseIcon {
-        qt::point origin { };
-        qt::size size { };
-        qt::color color = Qt::black;
-
-        auto operator()(qt::painter& painter) const noexcept -> void {
-            static const auto path = [] {
-                auto path = QPainterPath { };
-                path.moveTo(19.00, 6.41);
-                path.lineTo(17.59, 5.00);
-                path.lineTo(12.00, 10.59);
-                path.lineTo(6.41, 5.00);
-                path.lineTo(5.00, 6.41);
-                path.lineTo(10.59, 12.00);
-                path.lineTo(5.00, 17.59);
-                path.lineTo(6.41, 19.00);
-                path.lineTo(12.00, 13.41);
-                path.lineTo(17.59, 19.00);
-                path.lineTo(19.00, 17.59);
-                path.lineTo(13.41, 12.00);
-                path.closeSubpath();
-                return path;
-            }();
-
-            painter.save();
-            painter.setRenderHint(QPainter::Antialiasing);
-            painter.translate(origin);
-            painter.scale(size.width() / 24.0, size.height() / 24.0);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(color);
-            painter.drawPath(path);
-            painter.restore();
-        }
-    };
 
     static auto with_alpha(QColor color, double alpha) -> QColor {
         color.setAlphaF(std::clamp(alpha, 0.0, 1.0) * color.alphaF());
         return color;
     }
 
-    static auto centered(const QRect& box, const QSize& size) -> qt::rect {
-        return qt::rect {
+    static auto centered(const QRect& box, const QSize& size) -> QRectF {
+        return QRectF {
             box.x() + (box.width() - size.width()) / 2.0,
             box.y() + (box.height() - size.height()) / 2.0,
-            static_cast<qt::real>(size.width()),
-            static_cast<qt::real>(size.height()),
+            static_cast<qreal>(size.width()),
+            static_cast<qreal>(size.height()),
         };
     }
-};
 
-}
-
-struct Snackbar::Impl {
-    using Tween = TransitionValue<TweenState<double>>;
+    static auto is_activate_key(int key) -> bool {
+        return key == Qt::Key_Space || key == Qt::Key_Return || key == Qt::Key_Enter;
+    }
 
     struct Indication {
-        std::unique_ptr<Tween> hover;
-        std::unique_ptr<Tween> focus;
-        std::unique_ptr<Tween> press;
+        Tween hover;
+        Tween focus;
+        Tween press;
+
+        explicit Indication(Animatable& animatable) noexcept
+            : hover { animatable }
+            , focus { animatable }
+            , press { animatable } {
+            for (auto* tween : { &hover, &focus, &press })
+                tween->get_state().config.easing = Defaults::kEasingLinearCubicBezier;
+        }
     };
 
     Snackbar& self;
@@ -186,9 +144,7 @@ struct Snackbar::Impl {
 
     QPointer<Elevation> elevation = new Elevation { Defaults::kContainerElevation };
 
-    Indication action_indication;
-    Indication dismiss_indication;
-
+    std::array<Indication, 2> indications { Indication { animatable }, Indication { animatable } };
     Button hovered = Button::NONE;
     Button pressed = Button::NONE;
     Button focused = Button::NONE;
@@ -197,13 +153,6 @@ struct Snackbar::Impl {
 
     explicit Impl(Snackbar& self) noexcept
         : self { self } {
-
-        for (auto* indication : { &action_indication, &dismiss_indication }) {
-            indication->hover = make_transition(animatable, Tween::make_state());
-            indication->focus = make_transition(animatable, Tween::make_state());
-            indication->press = make_transition(animatable, Tween::make_state());
-        }
-
         self.setGraphicsEffect(elevation);
 
         auto policy = QSizePolicy { QSizePolicy::Preferred, QSizePolicy::Preferred };
@@ -215,121 +164,98 @@ struct Snackbar::Impl {
         update_focus_policy();
     }
 
-    // 尺寸
+    // 尺寸与布局
 
-    auto action_visual_size() const -> QSize {
-        const auto metrics = QFontMetrics { action_font };
-        const auto label   = metrics.horizontalAdvance(action_label);
-        const auto padding = measurements.action_horizontal_padding.px();
-        const auto line    = static_cast<int>(std::round(action_font.line_height));
+    auto visual_size(Button button) const -> QSize {
+        if (button == Button::DISMISS) {
+            const auto size = measurements.dismiss_container_size.px();
+            return QSize { size, size };
+        }
+        const auto label = QFontMetrics { action_font }.horizontalAdvance(action_label);
+        const auto line  = static_cast<int>(std::round(action_font.line_height));
         return QSize {
-            std::max(measurements.action_min_width.px(), label + 2 * padding),
+            std::max(measurements.action_min_width.px(),
+                label + 2 * measurements.action_horizontal_padding.px()),
             std::max(measurements.action_min_height.px(),
                 line + 2 * measurements.action_vertical_padding.px()),
         };
     }
 
-    auto action_touch_size() const -> QSize {
-        if (action_label.isEmpty()) return QSize { 0, 0 };
-        const auto visual = action_visual_size();
+    auto touch_size(Button button) const -> QSize {
+        const auto visible =
+            button == Button::ACTION ? !action_label.isEmpty() : with_dismiss_action;
+        if (!visible)
+            return QSize { 0, 0 };
         const auto target = measurements.touch_target_size.px();
-        return QSize { std::max(visual.width(), target), std::max(visual.height(), target) };
-    }
-
-    /// @brief action 文字基线相对触控盒顶部的偏移
-    auto action_baseline() const -> int {
-        const auto touch   = action_touch_size();
-        const auto visual  = action_visual_size();
-        const auto line    = static_cast<int>(std::round(action_font.line_height));
-        const auto metrics = QFontMetricsF { action_font };
-        const auto inner   = static_cast<int>(
-            std::round((action_font.line_height - (metrics.ascent() + metrics.descent())) / 2
-                + metrics.ascent()));
-        return (touch.height() - visual.height()) / 2 + (visual.height() - line) / 2 + inner;
-    }
-
-    auto dismiss_visual_size() const -> QSize {
-        const auto size = measurements.dismiss_container_size.px();
-        return QSize { size, size };
-    }
-
-    auto dismiss_touch_size() const -> QSize {
-        if (!with_dismiss_action) return QSize { 0, 0 };
-        const auto visual = dismiss_visual_size();
-        const auto target = measurements.touch_target_size.px();
-        return QSize { std::max(visual.width(), target), std::max(visual.height(), target) };
+        return visual_size(button).expandedTo(QSize { target, target });
     }
 
     auto compute(int widget_width) const -> Geometry {
         const auto margin    = measurements.snackbar_padding.px();
         const auto available = std::max(widget_width - 2 * margin, 0);
         const auto max_width = measurements.container_max_width.px();
-
-        const auto action  = action_touch_size();
-        const auto dismiss = dismiss_touch_size();
+        const auto start     = measurements.horizontal_spacing.px();
+        const auto end = with_dismiss_action ? 0 : measurements.horizontal_spacing_button_side.px();
+        const auto action  = touch_size(Button::ACTION);
+        const auto dismiss = touch_size(Button::DISMISS);
 
         auto geometry = Geometry { };
 
         if (action_on_new_line && !action_label.isEmpty()) {
             const auto surface_width = std::min(available, max_width);
-            const auto start         = measurements.horizontal_spacing.px();
-            const auto text_end      = measurements.horizontal_spacing_button_side.px();
-
-            paragraph.relayout(surface_width - start - text_end);
+            paragraph.relayout(
+                surface_width - start - measurements.horizontal_spacing_button_side.px());
 
             const auto top =
-                std::max(0, measurements.height_to_first_line.px() - paragraph.first_baseline());
+                std::max(0, measurements.height_to_first_line.px() - paragraph.baseline);
             const auto bottom          = std::max(0,
                 measurements.long_button_vertical_offset.px()
                     - (paragraph.height() - paragraph.last_baseline()));
             const auto text_box_height = top + paragraph.height() + bottom;
 
-            const auto buttons_end = surface_width
-                - (with_dismiss_action ? 0 : measurements.horizontal_spacing_button_side.px());
-            const auto row_height = std::max(action.height(), dismiss.height());
+            const auto buttons_end = surface_width - end;
+            const auto row_height  = std::max(action.height(), dismiss.height());
 
             geometry.dismiss =
                 QRect { QPoint { buttons_end - dismiss.width(), text_box_height }, dismiss };
-            geometry.action = QRect {
-                QPoint { geometry.dismiss.x() - action.width(), text_box_height },
-                action,
-            };
+            geometry.action =
+                QRect { QPoint { geometry.dismiss.x() - action.width(), text_box_height }, action };
             geometry.text    = QPoint { start, top };
             geometry.surface = QRect { 0, 0, surface_width,
                 text_box_height + row_height + measurements.separate_button_extra_y.px() };
         } else {
-            const auto start = measurements.horizontal_spacing.px();
-            const auto end =
-                with_dismiss_action ? 0 : measurements.horizontal_spacing_button_side.px();
             const auto content_width = std::clamp(available - start - end, 0, max_width);
-
             const auto extra_spacing =
                 with_dismiss_action ? 0 : measurements.text_end_extra_spacing.px();
-            const auto text_max_width =
-                std::max(content_width - action.width() - dismiss.width() - extra_spacing, 0);
-            paragraph.relayout(text_max_width);
+            paragraph.relayout(
+                std::max(content_width - action.width() - dismiss.width() - extra_spacing, 0));
 
             const auto vertical_padding = measurements.vertical_padding.px();
             const auto text_height      = paragraph.height() + 2 * vertical_padding;
-            const auto first_baseline   = vertical_padding + paragraph.first_baseline();
+            const auto first_baseline   = vertical_padding + paragraph.baseline;
 
             auto container_height = 0;
             auto text_y           = 0;
             auto action_y         = 0;
             if (paragraph.lines == 1) {
+                const auto visual          = visual_size(Button::ACTION);
+                const auto action_line     = static_cast<int>(std::round(action_font.line_height));
+                const auto action_baseline = (action.height() - visual.height()) / 2
+                    + (visual.height() - action_line) / 2 + font_baseline(action_font);
+
                 container_height = std::max({ measurements.single_line_container_height.px(),
                   action.height(), dismiss.height() });
                 text_y           = (container_height - text_height) / 2;
-                action_y         = text_y + first_baseline - action_baseline();
+                action_y         = text_y + first_baseline - action_baseline;
             } else {
                 text_y = measurements.height_to_first_line.px() - first_baseline;
                 container_height =
                     std::max(measurements.two_lines_container_height.px(), text_y + text_height);
                 action_y = (container_height - action.height()) / 2;
             }
-            const auto dismiss_y = (container_height - dismiss.height()) / 2;
 
             const auto dismiss_x = start + content_width - dismiss.width();
+            const auto dismiss_y = (container_height - dismiss.height()) / 2;
             geometry.dismiss     = QRect { QPoint { dismiss_x, dismiss_y }, dismiss };
             geometry.action  = QRect { QPoint { dismiss_x - action.width(), action_y }, action };
             geometry.text    = QPoint { start, text_y + vertical_padding };
@@ -342,14 +268,14 @@ struct Snackbar::Impl {
         geometry.dismiss.translate(offset);
         geometry.text += offset;
         geometry.height = geometry.surface.height() + 2 * margin;
-
         return geometry;
     }
 
     auto preferred_width() const -> int {
         const auto margin    = measurements.snackbar_padding.px();
         const auto max_width = measurements.container_max_width.px();
-        if (action_on_new_line && !action_label.isEmpty()) return 2 * margin + max_width;
+        if (action_on_new_line && !action_label.isEmpty())
+            return 2 * margin + max_width;
 
         const auto end = with_dismiss_action ? 0 : measurements.horizontal_spacing_button_side.px();
         return 2 * margin + measurements.horizontal_spacing.px() + max_width + end;
@@ -359,25 +285,17 @@ struct Snackbar::Impl {
         const auto margin = measurements.snackbar_padding.px();
         const auto end = with_dismiss_action ? 0 : measurements.horizontal_spacing_button_side.px();
         const auto extra = with_dismiss_action ? 0 : measurements.text_end_extra_spacing.px();
-        return 2 * margin + measurements.horizontal_spacing.px() + action_touch_size().width()
-            + dismiss_touch_size().width() + extra + end;
+        return 2 * margin + measurements.horizontal_spacing.px()
+            + touch_size(Button::ACTION).width() + touch_size(Button::DISMISS).width() + extra
+            + end;
     }
 
-    auto size_hint() const -> QSize {
-        const auto width = preferred_width();
-        return QSize { width, compute(width).height };
-    }
+    // 状态与动画
 
-    /// @note 高度交给 heightForWidth，这里只给最宽时的高度，避免布局按最窄宽度累计出过高的最小高度
-    auto minimum_size_hint() const -> QSize {
-        return QSize { minimum_width(), compute(preferred_width()).height };
+    auto relayout() -> void {
+        self.updateGeometry();
+        self.update();
     }
-
-    auto height_for_width(int width) const -> int {
-        return compute(width).height;
-    }
-
-    // 状态
 
     auto update_fonts() -> void {
         supporting_font = Font { Defaults::kSupportingTextFont, self.font() };
@@ -386,338 +304,246 @@ struct Snackbar::Impl {
         relayout();
     }
 
+    auto edge_button(bool last) const -> Button {
+        const auto first  = !action_label.isEmpty() ? Button::ACTION : Button::NONE;
+        const auto second = with_dismiss_action ? Button::DISMISS : Button::NONE;
+        return last ? (second != Button::NONE ? second : first)
+                    : (first != Button::NONE ? first : second);
+    }
+
     auto update_focus_policy() -> void {
         const auto has_button = !action_label.isEmpty() || with_dismiss_action;
         self.setFocusPolicy(has_button ? Qt::StrongFocus : Qt::NoFocus);
-        if (!has_button) set_focused(Button::NONE);
-        else if (focused == Button::ACTION && action_label.isEmpty()) set_focused(first_button());
-        else if (focused == Button::DISMISS && !with_dismiss_action) set_focused(first_button());
+        if (!has_button)
+            set_focused(Button::NONE);
+        else if ((focused == Button::ACTION && action_label.isEmpty())
+            || (focused == Button::DISMISS && !with_dismiss_action))
+            set_focused(edge_button(false));
     }
 
-    auto relayout() -> void {
-        self.updateGeometry();
-        self.update();
-    }
-
-    auto indication(Button button) -> Indication* {
-        switch (button) {
-        case Button::ACTION:
-            return &action_indication;
-        case Button::DISMISS:
-            return &dismiss_indication;
-        case Button::NONE:
-            break;
-        }
-        return nullptr;
-    }
-
-    auto first_button() const -> Button {
-        if (!action_label.isEmpty()) return Button::ACTION;
-        if (with_dismiss_action) return Button::DISMISS;
-        return Button::NONE;
-    }
-
-    auto last_button() const -> Button {
-        if (with_dismiss_action) return Button::DISMISS;
-        if (!action_label.isEmpty()) return Button::ACTION;
-        return Button::NONE;
-    }
-
-    auto hit_test(const QPoint& position) -> Button {
+    auto hit_test(const QPoint& position) const -> Button {
         const auto geometry = compute(self.width());
-        if (!action_label.isEmpty() && geometry.action.contains(position)) return Button::ACTION;
-        if (with_dismiss_action && geometry.dismiss.contains(position)) return Button::DISMISS;
+        if (!action_label.isEmpty() && geometry.action.contains(position))
+            return Button::ACTION;
+        if (with_dismiss_action && geometry.dismiss.contains(position))
+            return Button::DISMISS;
         return Button::NONE;
+    }
+
+    auto transition(Button& slot, Tween Indication::* channel, auto in_duration, auto out_duration,
+        double target, Button next) -> void {
+        const auto animate = [&](Button button, auto duration, double to) {
+            if (button == Button::NONE)
+                return;
+            auto& tween                       = indications[static_cast<int>(button)].*channel;
+            tween.get_state().config.duration = duration;
+            tween.transition_to(to);
+        };
+        animate(slot, out_duration, 0.0);
+        slot = next;
+        if (target > 0.0)
+            animate(slot, in_duration, target);
+        self.update();
     }
 
     auto set_hovered(Button button) -> void {
-        if (hovered == button) return;
-        const auto fade = [](Indication& target, double to) {
-            target.hover->get_state().config = {
-                .duration = Defaults::kStateLayerDefaultDuration,
-                .easing   = Defaults::kEasingLinearCubicBezier,
-            };
-            target.hover->transition_to(to);
-        };
-        if (auto* previous = indication(hovered)) fade(*previous, 0.0);
-        hovered = button;
-        if (auto* next = indication(hovered)) fade(*next, 1.0);
-        self.update();
+        if (hovered == button)
+            return;
+        transition(hovered, &Indication::hover, Defaults::kStateLayerDefaultDuration,
+            Defaults::kStateLayerDefaultDuration, 1.0, button);
     }
 
     auto set_focused(Button button) -> void {
-        if (focused == button) return;
-        if (auto* previous = indication(focused)) {
-            previous->focus->get_state().config = {
-                .duration = Defaults::kStateLayerDefaultDuration,
-                .easing   = Defaults::kEasingLinearCubicBezier,
-            };
-            previous->focus->transition_to(0.0);
-        }
-        focused = button;
-        if (auto* next = indication(focused); next && focus_visible) {
-            next->focus->get_state().config = {
-                .duration = Defaults::kStateLayerFocusInDuration,
-                .easing   = Defaults::kEasingLinearCubicBezier,
-            };
-            next->focus->transition_to(1.0);
-        }
-        self.update();
+        if (focused == button)
+            return;
+        transition(focused, &Indication::focus, Defaults::kStateLayerFocusInDuration,
+            Defaults::kStateLayerDefaultDuration, focus_visible ? 1.0 : 0.0, button);
     }
 
     auto press(Button button) -> void {
-        pressed = button;
-        if (auto* target = indication(button)) {
-            target->press->get_state().config = {
-                .duration = Defaults::kFadeInDuration,
-                .easing   = Defaults::kEasingLinearCubicBezier,
-            };
-            target->press->transition_to(Defaults::kPressedStateLayerOpacity);
-        }
-        self.update();
+        transition(pressed, &Indication::press, Defaults::kFadeInDuration,
+            Defaults::kFadeOutDuration, Defaults::kPressedStateLayerOpacity, button);
     }
 
-    auto release() -> void {
-        if (auto* target = indication(pressed)) {
-            target->press->get_state().config = {
-                .duration = Defaults::kFadeOutDuration,
-                .easing   = Defaults::kEasingLinearCubicBezier,
-            };
-            target->press->transition_to(0.0);
-        }
-        pressed = Button::NONE;
-        self.update();
-    }
-
-    auto trigger(Button button) -> void {
-        if (button == Button::ACTION) Q_EMIT self.actionPerformed();
-        if (button == Button::DISMISS) Q_EMIT self.dismissed();
-    }
-
-    // setter
-
-    auto load_color_scheme(const ColorScheme& scheme) -> void {
-        Defaults::mapColors(scheme, colors);
-        if (elevation) elevation->setShadowColor(scheme.shadow);
-        self.update();
-    }
-
-    auto bind_theme_manager(ThemeManager& manager) -> void {
-        manager.appendHandler(
-            &self, [this](const ThemeManager& m) { load_color_scheme(m.colorScheme()); });
-    }
-
-    auto set_measurements(const Measurements& value) -> void {
-        measurements = value;
-        relayout();
-    }
-
-    auto set_colors(const Colors& value) -> void {
-        colors = value;
-        self.update();
-    }
-
-    auto set_text(const QString& value) -> void {
-        if (text == value) return;
-        text = value;
-        paragraph.set(text, supporting_font);
-        relayout();
-    }
-
-    auto set_action_label(const QString& value) -> void {
-        if (action_label == value) return;
-        action_label = value;
-        update_focus_policy();
-        relayout();
-    }
-
-    auto set_with_dismiss_action(bool on) -> void {
-        if (with_dismiss_action == on) return;
-        with_dismiss_action = on;
-        update_focus_policy();
-        relayout();
-    }
-
-    auto set_action_on_new_line(bool on) -> void {
-        if (action_on_new_line == on) return;
-        action_on_new_line = on;
-        relayout();
+    auto release(bool fire) -> void {
+        const auto button = pressed;
+        transition(pressed, &Indication::press, Defaults::kFadeInDuration,
+            Defaults::kFadeOutDuration, 0.0, Button::NONE);
+        if (fire && button == Button::ACTION)
+            Q_EMIT self.actionPerformed();
+        if (fire && button == Button::DISMISS)
+            Q_EMIT self.dismissed();
     }
 
     // 事件
 
-    auto change_event(QEvent* event) -> void {
-        if (event->type() == QEvent::FontChange) update_fonts();
-    }
+    auto handle_event(QEvent* event) -> bool {
+        const auto mouse_pos = [&] {
+            return dynamic_cast<QMouseEvent*>(event)->position().toPoint();
+        };
 
-    auto leave_event() -> void {
-        set_hovered(Button::NONE);
-    }
-
-    auto mouse_move_event(QMouseEvent* event) -> void {
-        set_hovered(hit_test(event->position().toPoint()));
-    }
-
-    auto mouse_press_event(QMouseEvent* event) -> void {
-        if (event->button() != Qt::LeftButton) return;
-        const auto button = hit_test(event->position().toPoint());
-        if (button == Button::NONE) return;
-        set_hovered(button);
-        press(button);
-    }
-
-    auto mouse_release_event(QMouseEvent* event) -> void {
-        if (event->button() != Qt::LeftButton || pressed == Button::NONE) return;
-        const auto button = pressed;
-        release();
-        if (hit_test(event->position().toPoint()) == button) trigger(button);
-    }
-
-    auto focus_in_event(QFocusEvent* event) -> void {
-        const auto reason = event->reason();
-        focus_visible     = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason;
-
-        focused = Button::NONE;
-        set_focused(reason == Qt::BacktabFocusReason ? last_button() : first_button());
-    }
-
-    auto focus_out_event() -> void {
-        set_focused(Button::NONE);
-        focus_visible = false;
-    }
-
-    auto focus_next_prev_child(bool next) -> bool {
-        if (next && focused == Button::ACTION && with_dismiss_action) {
-            focus_visible = true;
-            set_focused(Button::DISMISS);
+        switch (event->type()) {
+        case QEvent::FontChange:
+            update_fonts();
+            break;
+        case QEvent::Leave:
+            set_hovered(Button::NONE);
+            break;
+        case QEvent::MouseMove:
+            set_hovered(hit_test(mouse_pos()));
+            break;
+        case QEvent::MouseButtonPress: {
+            if (dynamic_cast<QMouseEvent*>(event)->button() != Qt::LeftButton)
+                break;
+            if (const auto button = hit_test(mouse_pos()); button != Button::NONE) {
+                set_hovered(button);
+                press(button);
+            }
+            break;
+        }
+        case QEvent::MouseButtonRelease: {
+            if (dynamic_cast<QMouseEvent*>(event)->button() != Qt::LeftButton)
+                break;
+            if (pressed != Button::NONE)
+                release(hit_test(mouse_pos()) == pressed);
+            break;
+        }
+        case QEvent::FocusIn: {
+            const auto reason = dynamic_cast<QFocusEvent*>(event)->reason();
+            focus_visible     = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason;
+            focused           = Button::NONE;
+            set_focused(edge_button(reason == Qt::BacktabFocusReason));
+            break;
+        }
+        case QEvent::FocusOut:
+            set_focused(Button::NONE);
+            focus_visible = false;
+            break;
+        case QEvent::KeyPress: {
+            const auto* key_event = dynamic_cast<QKeyEvent*>(event);
+            if (!is_activate_key(key_event->key()) || focused == Button::NONE)
+                return false;
+            if (!key_event->isAutoRepeat())
+                press(focused);
             return true;
         }
-        if (!next && focused == Button::DISMISS && !action_label.isEmpty()) {
-            focus_visible = true;
-            set_focused(Button::ACTION);
+        case QEvent::KeyRelease: {
+            const auto* key_event = dynamic_cast<QKeyEvent*>(event);
+            if (!is_activate_key(key_event->key()) || pressed == Button::NONE)
+                return false;
+            if (!key_event->isAutoRepeat())
+                release(true);
             return true;
+        }
+        default:
+            break;
         }
         return false;
     }
 
-    auto key_press_event(QKeyEvent* event) -> bool {
-        const auto key = event->key();
-        if (key != Qt::Key_Space && key != Qt::Key_Return && key != Qt::Key_Enter) return false;
-        if (focused == Button::NONE) return false;
-        if (!event->isAutoRepeat()) press(focused);
-        return true;
-    }
-
-    auto key_release_event(QKeyEvent* event) -> bool {
-        const auto key = event->key();
-        if (key != Qt::Key_Space && key != Qt::Key_Return && key != Qt::Key_Enter) return false;
-        if (pressed == Button::NONE || event->isAutoRepeat()) return pressed != Button::NONE;
-        const auto button = pressed;
-        release();
-        trigger(button);
-        return true;
-    }
-
     // 绘制
 
-    auto state_layer_color(const QColor& content, const Indication& indication) const -> QColor {
-        const auto alpha = std::max(Defaults::kHoverStateLayerOpacity * *indication.hover,
-            Defaults::kFocusStateLayerOpacity * *indication.focus);
-        return Graphics::with_alpha(content, alpha);
+    auto ButtonSurface(const QRectF& rect, const QColor& content, Button button,
+        const drawable::details::DrawUnit auto& child) const {
+        using namespace drawable;
+
+        const auto& indication  = indications[static_cast<int>(button)];
+        const auto& state_alpha = std::max( //
+            Defaults::kHoverStateLayerOpacity * indication.hover,
+            Defaults::kFocusStateLayerOpacity * indication.focus);
+        const auto& radius      = rect.height() / 2;
+
+        return Surface {
+            {
+              .size   = rect.size(),
+              .origin = rect.topLeft(),
+            },
+            SimpleRect {
+              .size   = rect.size(),
+              .color  = with_alpha(content, state_alpha),
+              .radius = radius,
+            },
+            SimpleRect {
+              .size   = rect.size(),
+              .color  = with_alpha(content, indication.press),
+              .radius = radius,
+            },
+            child,
+        };
     }
 
-    auto paint_event() -> void {
-        const auto geometry = compute(self.width());
+    auto paint_event() const -> void {
+        using namespace drawable;
 
-        const auto action_visual  = Graphics::centered(geometry.action, action_visual_size());
-        const auto dismiss_visual = Graphics::centered(geometry.dismiss, dismiss_visual_size());
+        const auto geometry       = compute(self.width());
+        const auto action_visual  = centered(geometry.action, visual_size(Button::ACTION));
+        const auto dismiss_visual = centered(geometry.dismiss, visual_size(Button::DISMISS));
         const auto icon_size      = measurements.icon_size.value;
-        const auto icon_rect      = Graphics::centered(
-            geometry.dismiss, QSize { measurements.icon_size.px(), measurements.icon_size.px() });
-
-        const auto has_action  = !action_label.isEmpty();
-        const auto has_dismiss = with_dismiss_action;
-
-        const auto transparent = QColor { Qt::transparent };
-
-        const auto action_state =
-            has_action ? state_layer_color(colors.action_color, action_indication) : transparent;
-        const auto action_press  = has_action
-            ? Graphics::with_alpha(colors.action_color, *action_indication.press)
-            : transparent;
-        const auto dismiss_state = has_dismiss
-            ? state_layer_color(colors.dismiss_action_content_color, dismiss_indication)
-            : transparent;
-        const auto dismiss_press = has_dismiss
-            ? Graphics::with_alpha(colors.dismiss_action_content_color, *dismiss_indication.press)
-            : transparent;
-        const auto icon_color =
-            has_dismiss ? QColor { colors.dismiss_action_content_color } : transparent;
-
-        auto label_option = QTextOption { };
-        label_option.setAlignment(Qt::AlignCenter);
-
-        using namespace painter;
-        using namespace painter::common::pro;
-
-        auto paint = Paint::Surface {
-            SurfaceImpl { self.size() },
-            Paint::RoundedRectangle {
-              Origin { geometry.surface.topLeft() },
-              Size { geometry.surface.size() },
-              Fill { colors.color },
-              Radiuses { measurements.container_shape.value },
-            },
-            Graphics::SupportingText {
-              .origin = geometry.text,
-              .size   = qt::size { static_cast<qt::real>(paragraph.width),
-                static_cast<qt::real>(paragraph.height()) },
-              .layout = &paragraph.layout,
-              .color  = colors.content_color,
-            },
-            Paint::RoundedRectangle {
-              Origin { action_visual.topLeft() },
-              Size { action_visual.size() },
-              Fill { action_state },
-              Radiuses { action_visual.height() / 2 },
-            },
-            Paint::RoundedRectangle {
-              Origin { action_visual.topLeft() },
-              Size { action_visual.size() },
-              Fill { action_press },
-              Radiuses { action_visual.height() / 2 },
-            },
-            Paint::Text {
-              Origin { action_visual.topLeft() },
-              Size { action_visual.size() },
-              painter::Text { has_action ? action_label : QString { } },
-              painter::Font { action_font },
-              painter::Color { colors.action_color },
-              painter::TextOption { label_option },
-            },
-            Paint::RoundedRectangle {
-              Origin { dismiss_visual.topLeft() },
-              Size { dismiss_visual.size() },
-              Fill { dismiss_state },
-              Radiuses { dismiss_visual.height() / 2 },
-            },
-            Paint::RoundedRectangle {
-              Origin { dismiss_visual.topLeft() },
-              Size { dismiss_visual.size() },
-              Fill { dismiss_press },
-              Radiuses { dismiss_visual.height() / 2 },
-            },
-            Graphics::CloseIcon {
-              .origin = icon_rect.topLeft(),
-              .size   = qt::size { icon_size, icon_size },
-              .color  = icon_color,
-            },
+        const auto text_size      = QSizeF {
+            static_cast<qreal>(paragraph.width),
+            static_cast<qreal>(paragraph.height()),
         };
 
-        auto painter = qt::painter { &self };
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setRenderHint(QPainter::TextAntialiasing);
-        paint(painter);
+        auto painter = QPainter { &self };
+        DrawHere {
+            painter,
+            Surface {
+              {
+                .size   = geometry.surface.size(),
+                .origin = geometry.surface.topLeft(),
+              },
+              SimpleRect {
+                .size   = geometry.surface.size(),
+                .color  = colors.color,
+                .radius = measurements.container_shape.value,
+              },
+            },
+            Surface {
+              {
+                .size   = text_size,
+                .origin = geometry.text,
+              },
+              Custom {
+                { .size = text_size },
+                [&](const auto&, QPainter& p) {
+                    p.setRenderHint(QPainter::TextAntialiasing);
+                    p.setPen(colors.content_color);
+                    paragraph.layout.draw(&p, QPointF { });
+                },
+              },
+            },
+            If {
+              !action_label.isEmpty(),
+              ButtonSurface(action_visual, colors.action_color, Button::ACTION,
+                  Text {
+                    .text  = action_label,
+                    .font  = action_font,
+                    .size  = action_visual.size(),
+                    .color = colors.action_color,
+                  }),
+            },
+            If {
+              with_dismiss_action,
+              ButtonSurface(dismiss_visual, colors.dismiss_action_content_color, Button::DISMISS,
+                  Box {
+                    {
+                      .size  = dismiss_visual.size(),
+                      .align = Qt::AlignCenter,
+                    },
+                    Custom {
+                      { .size = { icon_size, icon_size } },
+                      [&](const auto& state, QPainter& p) {
+                          p.setRenderHint(QPainter::Antialiasing);
+                          p.scale(state.size.width() / 24.0, state.size.height() / 24.0);
+                          p.setPen(QPen {
+                            colors.dismiss_action_content_color, 2.0, Qt::SolidLine, Qt::FlatCap });
+                          p.drawLine(QPointF { 5.705, 5.705 }, QPointF { 18.295, 18.295 });
+                          p.drawLine(QPointF { 18.295, 5.705 }, QPointF { 5.705, 18.295 });
+                      },
+                    },
+                  }),
+            },
+        };
     }
 };
 
@@ -727,23 +553,32 @@ Snackbar::Snackbar()
 Snackbar::~Snackbar() = default;
 
 auto Snackbar::loadColorScheme(const ColorScheme& scheme) -> void {
-    pimpl->load_color_scheme(scheme);
+    Defaults::mapColors(scheme, pimpl->colors);
+    if (pimpl->elevation)
+        pimpl->elevation->setShadowColor(scheme.shadow);
+    update();
 }
 
 auto Snackbar::bindThemeManager(ThemeManager& manager) -> void {
-    pimpl->bind_theme_manager(manager);
+    manager.appendHandler(
+        this, [this](const ThemeManager& manager) { loadColorScheme(manager.colorScheme()); });
 }
 
 auto Snackbar::setMeasurements(const Measurements& measurements) -> void {
-    pimpl->set_measurements(measurements);
+    pimpl->measurements = measurements;
+    pimpl->relayout();
 }
 
 auto Snackbar::setColors(const Colors& colors) -> void {
-    pimpl->set_colors(colors);
+    pimpl->colors = colors;
+    update();
 }
 
 auto Snackbar::setText(const QString& text) -> void {
-    pimpl->set_text(text);
+    if (std::exchange(pimpl->text, text) == text)
+        return;
+    pimpl->paragraph.set(pimpl->text, pimpl->supporting_font);
+    pimpl->relayout();
 }
 
 auto Snackbar::text() const -> QString {
@@ -751,7 +586,10 @@ auto Snackbar::text() const -> QString {
 }
 
 auto Snackbar::setActionLabel(const QString& label) -> void {
-    pimpl->set_action_label(label);
+    if (std::exchange(pimpl->action_label, label) == label)
+        return;
+    pimpl->update_focus_policy();
+    pimpl->relayout();
 }
 
 auto Snackbar::actionLabel() const -> QString {
@@ -759,7 +597,10 @@ auto Snackbar::actionLabel() const -> QString {
 }
 
 auto Snackbar::setWithDismissAction(bool on) -> void {
-    pimpl->set_with_dismiss_action(on);
+    if (std::exchange(pimpl->with_dismiss_action, on) == on)
+        return;
+    pimpl->update_focus_policy();
+    pimpl->relayout();
 }
 
 auto Snackbar::withDismissAction() const -> bool {
@@ -767,7 +608,9 @@ auto Snackbar::withDismissAction() const -> bool {
 }
 
 auto Snackbar::setActionOnNewLine(bool on) -> void {
-    pimpl->set_action_on_new_line(on);
+    if (std::exchange(pimpl->action_on_new_line, on) == on)
+        return;
+    pimpl->relayout();
 }
 
 auto Snackbar::actionOnNewLine() const -> bool {
@@ -775,11 +618,12 @@ auto Snackbar::actionOnNewLine() const -> bool {
 }
 
 auto Snackbar::sizeHint() const -> QSize {
-    return pimpl->size_hint();
+    const auto width = pimpl->preferred_width();
+    return QSize { width, pimpl->compute(width).height };
 }
 
 auto Snackbar::minimumSizeHint() const -> QSize {
-    return pimpl->minimum_size_hint();
+    return QSize { pimpl->minimum_width(), pimpl->compute(pimpl->preferred_width()).height };
 }
 
 auto Snackbar::hasHeightForWidth() const -> bool {
@@ -787,65 +631,27 @@ auto Snackbar::hasHeightForWidth() const -> bool {
 }
 
 auto Snackbar::heightForWidth(int width) const -> int {
-    return pimpl->height_for_width(width);
+    return pimpl->compute(width).height;
 }
 
-auto Snackbar::resizeEvent(QResizeEvent* event) -> void {
-    QWidget::resizeEvent(event);
-    update();
-}
-
-auto Snackbar::changeEvent(QEvent* event) -> void {
-    pimpl->change_event(event);
-    QWidget::changeEvent(event);
-}
-
-auto Snackbar::enterEvent(qt::EnterEvent* event) -> void {
-    QWidget::enterEvent(event);
-}
-
-auto Snackbar::leaveEvent(QEvent* event) -> void {
-    pimpl->leave_event();
-    QWidget::leaveEvent(event);
-}
-
-auto Snackbar::mouseMoveEvent(QMouseEvent* event) -> void {
-    pimpl->mouse_move_event(event);
-    QWidget::mouseMoveEvent(event);
-}
-
-auto Snackbar::mousePressEvent(QMouseEvent* event) -> void {
-    pimpl->mouse_press_event(event);
-    QWidget::mousePressEvent(event);
-}
-
-auto Snackbar::mouseReleaseEvent(QMouseEvent* event) -> void {
-    pimpl->mouse_release_event(event);
-    QWidget::mouseReleaseEvent(event);
-}
-
-auto Snackbar::focusInEvent(QFocusEvent* event) -> void {
-    pimpl->focus_in_event(event);
-    QWidget::focusInEvent(event);
-}
-
-auto Snackbar::focusOutEvent(QFocusEvent* event) -> void {
-    pimpl->focus_out_event();
-    QWidget::focusOutEvent(event);
+auto Snackbar::event(QEvent* event) -> bool {
+    return pimpl->handle_event(event) || QWidget::event(event);
 }
 
 auto Snackbar::focusNextPrevChild(bool next) -> bool {
-    return pimpl->focus_next_prev_child(next) || QWidget::focusNextPrevChild(next);
-}
-
-auto Snackbar::keyPressEvent(QKeyEvent* event) -> void {
-    if (!pimpl->key_press_event(event)) QWidget::keyPressEvent(event);
-}
-
-auto Snackbar::keyReleaseEvent(QKeyEvent* event) -> void {
-    if (!pimpl->key_release_event(event)) QWidget::keyReleaseEvent(event);
+    const auto from     = next ? Impl::Button::ACTION : Impl::Button::DISMISS;
+    const auto to       = next ? Impl::Button::DISMISS : Impl::Button::ACTION;
+    const auto can_move = next ? pimpl->with_dismiss_action : !pimpl->action_label.isEmpty();
+    if (pimpl->focused == from && can_move) {
+        pimpl->focus_visible = true;
+        pimpl->set_focused(to);
+        return true;
+    }
+    return QWidget::focusNextPrevChild(next);
 }
 
 auto Snackbar::paintEvent(QPaintEvent*) -> void {
     pimpl->paint_event();
+}
+
 }

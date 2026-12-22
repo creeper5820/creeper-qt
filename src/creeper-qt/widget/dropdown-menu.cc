@@ -219,14 +219,11 @@ public:
                 .size   = container_rect.size(),
                 .origin = container_rect.topLeft(),
               },
-              Rect {
+              SimpleRect {
                 .size  = container_rect.size(),
                 .color = effective_container_color(),
 
-                .radius_tl = corner_radius,
-                .radius_tr = corner_radius,
-                .radius_br = corner_radius,
-                .radius_bl = corner_radius,
+                .radius = corner_radius,
               },
             },
         };

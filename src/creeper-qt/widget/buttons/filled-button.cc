@@ -67,27 +67,21 @@ public:
         auto painter = QPainter { &self };
         DrawHere {
             painter,
-            Rect {
+            SimpleRect {
               .size  = self.size(),
               .color = background,
 
               .outline_color = border_color,
               .outline_width = border_width,
 
-              .radius_tl = radius,
-              .radius_tr = radius,
-              .radius_br = radius,
-              .radius_bl = radius,
+              .radius = radius,
             },
             water_ripple,
-            Rect {
+            SimpleRect {
               .size  = self.size(),
               .color = hover_color,
 
-              .radius_tl = radius,
-              .radius_tr = radius,
-              .radius_br = radius,
-              .radius_bl = radius,
+              .radius = radius,
             },
             Text {
               .text  = self.text(),

@@ -96,4 +96,33 @@ private:
     };
 };
 
+struct SimpleRect {
+    QSizeF size;
+    QColor color = Qt::transparent;
+
+    QColor outline_color = Qt::transparent;
+    double outline_width = 0;
+
+    double radius = 0;
+
+    friend auto dsl_invoke(details::draw_t, const SimpleRect& self, QPainter& handler) {
+        details::draw(
+            Rect {
+              .size          = self.size,
+              .color         = self.color,
+              .outline_color = self.outline_color,
+              .outline_width = self.outline_width,
+              .radius_tl     = self.radius,
+              .radius_tr     = self.radius,
+              .radius_br     = self.radius,
+              .radius_bl     = self.radius,
+            },
+            handler);
+    }
+
+    friend auto dsl_invoke(details::size_t, const SimpleRect& self) {
+        return self.size;
+    }
+};
+
 }

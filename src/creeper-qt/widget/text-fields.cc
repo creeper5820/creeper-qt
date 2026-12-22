@@ -1,11 +1,15 @@
 #include "text-fields.hh"
 
+#include "creeper-qt/details/drawable/core.hh"
+#include "creeper-qt/details/drawable/layout/box.hh"
+#include "creeper-qt/details/drawable/layout/surface.hh"
+#include "creeper-qt/details/drawable/logic/if.hh"
+#include "creeper-qt/details/drawable/shape/custom.hh"
+#include "creeper-qt/details/drawable/shape/icon.hh"
+#include "creeper-qt/details/drawable/shape/rect.hh"
 #include "creeper-qt/utility/animation/animatable.hh"
 #include "creeper-qt/utility/animation/state/pid.hh"
 #include "creeper-qt/utility/animation/transition.hh"
-#include "creeper-qt/utility/painter/common.hh"
-#include "creeper-qt/utility/painter/container.hh"
-#include "creeper-qt/utility/painter/shape.hh"
 
 #include <qpainter.h>
 #include <qpainterpath.h>
@@ -14,6 +18,39 @@ using namespace creeper;
 
 struct BasicTextField::Impl {
 public:
+    struct ScaledText {
+        QString text;
+        QFont font;
+        QSizeF size;
+        QColor color = Qt::black;
+        QTextOption text_option;
+        qreal scale = 1.;
+
+        friend auto dsl_invoke(
+            drawable::details::draw_t, const ScaledText& self, QPainter& painter) {
+            painter.save();
+            {
+                painter.setRenderHint(QPainter::TextAntialiasing);
+                painter.scale(self.scale, self.scale);
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(self.color);
+                painter.setFont(self.font);
+
+                const auto scaled_rect = QRectF {
+                    0,
+                    0,
+                    self.size.width() / self.scale,
+                    self.size.height() / self.scale,
+                };
+                painter.drawText(scaled_rect, self.text, self.text_option);
+            }
+            painter.restore();
+        }
+
+        friend auto dsl_invoke(drawable::details::size_t, const ScaledText& self) -> QSizeF {
+            return self.size;
+        }
+    };
     explicit Impl(BasicTextField& self) noexcept
         : self { self }
         , animatable { self } {
@@ -122,208 +159,263 @@ public:
     }
 
     auto paint_filled(QPaintEvent*) -> void {
+        using namespace drawable;
+
         const auto& measurements = this->measurements;
         const auto& color_tokens = get_color_tokens();
 
-        constexpr auto container_radius = 5;
+        constexpr auto kContainerRadius = 5.0;
 
         update_component_status(FieldType::FILLED);
-        {
-            using namespace painter;
-            using namespace painter::common::pro;
-            auto painter = qt::painter { &self };
 
-            /// Cache Calculate
-            const auto container_width  = self.width();
-            const auto container_height = measurements.container_height;
-            const auto container_size   = qt::size(container_width, container_height);
+        const auto container_width  = static_cast<qreal>(self.width());
+        const auto container_height = static_cast<qreal>(measurements.container_height);
+        const auto container_size   = QSizeF { container_width, container_height };
 
-            const auto active_indicator_size = qt::size(container_width, filled_line_width());
-            const auto active_indicator_origin =
-                qt::point { 0, container_height - active_indicator_size.height() };
+        const auto active_indicator_size   = QSizeF { container_width, filled_line_width() };
+        const auto active_indicator_origin = QPointF {
+            0,
+            container_height - active_indicator_size.height(),
+        };
 
-            /// Leading Icon
-            const auto leading_box_size = use_leading_icon
-                ? qt::size(measurements.icon_rect_size, container_height)
-                : qt::size(0, 0);
+        /// Leading Icon
+        const auto leading_box_size = QSizeF {
+            static_cast<qreal>(measurements.icon_rect_size),
+            container_height,
+        };
+        auto leading_font = QFont { leading_font_name };
+        leading_font.setPointSizeF(std::min(leading_box_size.width(), leading_box_size.height()));
 
-            /// Label Text
-            const auto position   = self.text().isEmpty() ? *label_position : 1.;
-            const auto text_scale = animate::interpolate(1., 0.75, position);
+        /// Label Text
+        const auto position   = self.text().isEmpty() ? *label_position : 1.;
+        const auto text_scale = animate::interpolate(1., 0.75, position);
 
-            auto text_option = qt::text_option { };
-            text_option.setWrapMode(QTextOption::NoWrap);
-            text_option.setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        auto text_option = QTextOption { };
+        text_option.setWrapMode(QTextOption::NoWrap);
+        text_option.setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
 
-            const auto margins     = self.textMargins();
-            const auto label_width = container_width - margins.left() - margins.right();
+        const auto margins     = self.textMargins();
+        const auto label_width = container_width - margins.left() - margins.right();
 
-            const auto center_label_y = (container_height - measurements.label_rect_size) / 2.0;
-            const auto top_label_y    = measurements.col_padding;
+        const auto center_label_y = (container_height - measurements.label_rect_size) / 2.0;
+        const auto top_label_y    = static_cast<qreal>(measurements.col_padding);
 
-            const auto label_begin_origin = qt::point(margins.left(), center_label_y);
-            const auto label_final_origin = qt::point(margins.left(), top_label_y);
-            const auto label_begin_size   = qt::size(label_width, measurements.label_rect_size);
-            const auto label_final_size =
-                qt::size(text_scale * label_width, measurements.label_rect_size);
+        const auto label_begin_origin =
+            QPointF { static_cast<qreal>(margins.left()), center_label_y };
+        const auto label_final_origin = QPointF { static_cast<qreal>(margins.left()), top_label_y };
+        const auto label_begin_size =
+            QSizeF { label_width, static_cast<qreal>(measurements.label_rect_size) };
+        const auto label_final_size =
+            QSizeF { text_scale * label_width, static_cast<qreal>(measurements.label_rect_size) };
 
-            const auto label_origin =
-                animate::interpolate(label_begin_origin, label_final_origin, position);
-            const auto label_size =
-                animate::interpolate(label_begin_size, label_final_size, position);
+        const auto label_origin =
+            animate::interpolate(label_begin_origin, label_final_origin, position);
+        const auto label_size = animate::interpolate(label_begin_size, label_final_size, position);
 
-            Paint::Box {
-                BoxImpl { self.size(), Qt::AlignCenter },
-                Paint::Surface {
-                  SurfaceImpl { container_size },
-                  Paint::RoundedRectangle {
-                    Size { container_size },
-                    Fill { color_tokens.container },
-                    RadiusTL { container_radius },
-                    RadiusTR { container_radius },
+        auto painter = QPainter { &self };
+        DrawHere {
+            painter,
+            Box {
+              {
+                .size  = self.size(),
+                .align = Qt::AlignCenter,
+              },
+              Surface {
+                { .size = container_size },
+                Rect {
+                  .size  = container_size,
+                  .color = color_tokens.container,
+
+                  .radius_tl = kContainerRadius,
+                  .radius_tr = kContainerRadius,
+                },
+                Surface {
+                  {
+                    .size   = active_indicator_size,
+                    .origin = active_indicator_origin,
                   },
-                  Paint::Rectangle {
-                    Origin { active_indicator_origin },
-                    Size { active_indicator_size },
-                    Fill { color_tokens.active_indicator },
-                  },
-                  Paint::Box {
-                    BoxImpl { leading_box_size, Qt::AlignCenter,
-                      { 1. * measurements.row_padding_with_icons, 0 } },
-                    Paint::Icon {
-                      Icon { leading_font_name, leading_icon_code },
-                      Size { leading_box_size },
-                      Color { color_tokens.leading_icon },
-                    },
-                  },
-                  Paint::Box {
-                    BoxImpl { label_size, Qt::AlignLeft | Qt::AlignVCenter, label_origin },
-                    Paint::Text {
-                      TextOption { text_option },
-                      Font { standard_text_font },
-                      Size { label_size },
-                      Text { label_text },
-                      Color { color_tokens.label_text },
-                      Scale { text_scale },
-                    },
-                  },
-                  Paint::RoundedRectangle {
-                    Size { is_hovered ? container_size : qt::size(0, 0) },
-                    Fill { color_specs.state_layer },
-                    RadiusTL { container_radius },
-                    RadiusTR { container_radius },
+                  Rect {
+                    .size  = active_indicator_size,
+                    .color = color_tokens.active_indicator,
                   },
                 },
-            }(painter);
-        }
+                If {
+                  use_leading_icon,
+                  Surface {
+                    {
+                      .size   = leading_box_size,
+                      .origin = { 1. * measurements.row_padding_with_icons, 0 },
+                    },
+                    Icon {
+                      .text  = leading_icon_code,
+                      .font  = leading_font,
+                      .size  = leading_box_size,
+                      .color = color_tokens.leading_icon,
+                    },
+                  },
+                },
+                Surface {
+                  {
+                    .size   = label_size,
+                    .origin = label_origin,
+                  },
+                  ScaledText {
+                    .text        = label_text,
+                    .font        = standard_text_font,
+                    .size        = label_size,
+                    .color       = color_tokens.label_text,
+                    .text_option = text_option,
+                    .scale       = text_scale,
+                  },
+                },
+                If {
+                  is_hovered,
+                  Rect {
+                    .size  = container_size,
+                    .color = color_specs.state_layer,
+
+                    .radius_tl = kContainerRadius,
+                    .radius_tr = kContainerRadius,
+                  },
+                },
+              },
+            },
+        };
     }
 
     auto paint_outlined(QPaintEvent*) -> void {
+        using namespace drawable;
+
         const auto& measurements = this->measurements;
         const auto& color_tokens = get_color_tokens();
 
+        constexpr auto kContainerRadius = 5.0;
+
         update_component_status(FieldType::OUTLINED);
+
+        const auto container_height = static_cast<qreal>(measurements.container_height);
+
+        const auto input_leading_padding =
+            static_cast<qreal>(use_leading_icon ? measurements.row_padding_with_icons
+                        + measurements.icon_rect_size + measurements.padding_icons_text
+                                                : measurements.row_padding_without_icons);
+        const auto input_vertical_padding =
+            0.5 * (measurements.container_height - measurements.icon_rect_size);
+
+        /// Container
+        const auto container_size = QSizeF { static_cast<qreal>(self.width()), container_height };
+        const auto container_thickness = is_focused ? 2. : is_hovered ? 1.5 : 1.;
+
+        /// Leading Icon
+        const auto leading_box_size = QSizeF {
+            static_cast<qreal>(measurements.icon_rect_size),
+            container_height,
+        };
+        auto leading_font = QFont { leading_font_name };
+        leading_font.setPointSizeF(std::min(leading_box_size.width(), leading_box_size.height()));
+
+        /// Label Text
+        const auto position   = self.text().isEmpty() ? *label_position : 1.;
+        const auto text_scale = animate::interpolate(1., 0.75, position);
+
+        auto text_option = QTextOption { };
+        text_option.setWrapMode(QTextOption::NoWrap);
+        text_option.setAlignment(Qt::AlignCenter);
+
+        const auto text_width = measure_text(standard_text_font, label_text, text_option);
+
+        auto label_origin = QPointF { };
+        auto label_size   = QSizeF { };
         {
-            using namespace painter;
-            using namespace painter::common::pro;
-            auto painter = qt::painter { &self };
+            const auto begin_y = input_vertical_padding;
+            const auto final_y = -0.5 * measurements.standard_font_height;
 
-            /// Cache Calculate
-            const auto container_width  = self.width();
-            const auto container_height = measurements.container_height;
+            const auto top_padding =
+                static_cast<qreal>(use_leading_icon ? measurements.row_padding_with_icons
+                                                    : measurements.row_padding_without_icons);
+            const auto begin_origin = QPointF { input_leading_padding, begin_y };
+            const auto final_origin = QPointF { top_padding, final_y };
 
-            const auto input_leading_padding  = use_leading_icon
-                ? measurements.row_padding_with_icons + measurements.icon_rect_size
-                    + measurements.padding_icons_text
-                : measurements.row_padding_without_icons;
-            const auto input_trailing_padding = use_trailing_icon
-                ? measurements.row_padding_with_icons + measurements.icon_rect_size
-                    + measurements.padding_icons_text
-                : measurements.row_padding_without_icons;
-            const auto input_vertical_padding =
-                0.5 * (measurements.container_height - measurements.icon_rect_size);
-
-            /// Container
-            const auto container_size      = qt::size(self.width(), container_height);
-            const auto container_thickness = is_focused ? 2. : is_hovered ? 1.5 : 1.;
-
-            /// Leading Icon
-            const auto leading_box_size = use_leading_icon
-                ? qt::size(measurements.icon_rect_size, container_height)
-                : qt::size(0, 0);
-
-            /// Label Text
-            const auto position   = self.text().isEmpty() ? *label_position : 1.;
-            const auto text_scale = animate::interpolate(1., 0.75, position);
-
-            auto text_option = qt::text_option { };
-            text_option.setWrapMode(QTextOption::NoWrap);
-            text_option.setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-
-            const auto text_width = measure_text(standard_text_font, label_text, text_option);
-
-            auto label_origin = qt::point { };
-            auto label_size   = qt::size { };
-            {
-                const auto begin_y = input_vertical_padding;
-                const auto final_y = -0.5 * measurements.standard_font_height;
-
-                const auto top_padding  = use_leading_icon ? measurements.row_padding_with_icons
-                                                           : measurements.row_padding_without_icons;
-                const auto begin_origin = qt::point(input_leading_padding, begin_y);
-                const auto final_origin = qt::point(top_padding, final_y);
-
-                const auto begin_size = qt::size(text_width, measurements.icon_rect_size);
-                const auto final_size =
-                    qt::size(text_scale * text_width, measurements.standard_font_height);
-
-                label_origin = animate::interpolate(begin_origin, final_origin, position);
-                label_size   = animate::interpolate(begin_size, final_size, position);
-            }
-            const auto label_background_size = qt::size {
-                label_size.width() + 2 * measurements.row_padding_populated_label_text,
-                label_size.height(),
+            const auto begin_size =
+                QSizeF { text_width, static_cast<qreal>(measurements.icon_rect_size) };
+            const auto final_size = QSizeF {
+                text_scale * text_width,
+                static_cast<qreal>(measurements.standard_font_height),
             };
 
-            Paint::Box {
-                BoxImpl { self.size(), Qt::AlignCenter },
-                Paint::Surface {
-                  SurfaceImpl { container_size },
-                  Paint::Buffer {
-                    BufferImpl { container_size },
-                    Paint::RoundedRectangle {
-                      Size { container_size },
-                      Outline { color_tokens.outline, container_thickness },
-                      Radiuses { 5 },
-                    },
-                    Paint::EraseRectangle {
-                      Origin { label_origin },
-                      Size { label_background_size },
-                    },
+            label_origin = animate::interpolate(begin_origin, final_origin, position);
+            label_size   = animate::interpolate(begin_size, final_size, position);
+        }
+        const auto label_background_size = QSizeF {
+            label_size.width() + 2 * measurements.row_padding_populated_label_text,
+            label_size.height(),
+        };
+
+        auto painter = QPainter { &self };
+        DrawHere {
+            painter,
+            Box {
+              {
+                .size  = self.size(),
+                .align = Qt::AlignCenter,
+              },
+              Surface {
+                { .size = container_size },
+                Custom {
+                  { .size = container_size },
+                  [&](const auto& state, QPainter& p) {
+                      if (!label_text.isEmpty()) {
+                          auto clip = QPainterPath { };
+                          clip.addRect(QRectF { QPointF { }, state.size }.adjusted(-2, -2, 2, 2));
+                          auto hole = QPainterPath { };
+                          hole.addRect(QRectF { label_origin, label_background_size });
+                          p.setClipPath(clip.subtracted(hole), Qt::IntersectClip);
+                      }
+                      DrawHere {
+                          p,
+                          SimpleRect {
+                            .size = state.size,
+
+                            .outline_color = color_tokens.outline,
+                            .outline_width = container_thickness,
+
+                            .radius = kContainerRadius,
+                          },
+                      };
                   },
-                  Paint::Box {
-                    BoxImpl { label_background_size, Qt::AlignHCenter, label_origin },
-                    Paint::Text {
-                      TextOption { text_option },
-                      Font { standard_text_font },
-                      Size { label_background_size },
-                      Text { label_text },
-                      Color { color_tokens.label_text },
-                      Scale { text_scale },
-                    },
+                },
+                Surface {
+                  {
+                    .size   = label_background_size,
+                    .origin = label_origin,
                   },
-                  Paint::Box {
-                    BoxImpl { leading_box_size, Qt::AlignCenter,
-                      { 1. * measurements.row_padding_with_icons, 0 } },
-                    Paint::Icon {
-                      Icon { leading_font_name, leading_icon_code },
-                      Size { leading_box_size },
-                      Color { color_tokens.leading_icon },
+                  ScaledText {
+                    .text        = label_text,
+                    .font        = standard_text_font,
+                    .size        = label_background_size,
+                    .color       = color_tokens.label_text,
+                    .text_option = text_option,
+                    .scale       = text_scale,
+                  },
+                },
+                If {
+                  use_leading_icon,
+                  Surface {
+                    {
+                      .size   = leading_box_size,
+                      .origin = { 1. * measurements.row_padding_with_icons, 0 },
+                    },
+                    Icon {
+                      .text  = leading_icon_code,
+                      .font  = leading_font,
+                      .size  = leading_box_size,
+                      .color = color_tokens.leading_icon,
                     },
                   },
                 },
-            }(painter);
-        }
+              },
+            },
+        };
     }
 
     auto enter_event(qt::EnterEvent*) -> void {
