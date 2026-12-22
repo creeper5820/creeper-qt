@@ -28,7 +28,7 @@ BreakTemplateDeclarations: Yes
 ColumnLimit: 100
 
 # 是否允许短的函数，语句块等单独一行
-AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortIfStatementsOnASingleLine: Never
 AllowShortBlocksOnASingleLine: Empty
 AllowShortFunctionsOnASingleLine: Empty
 
