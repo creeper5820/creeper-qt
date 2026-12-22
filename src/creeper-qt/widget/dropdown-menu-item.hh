@@ -9,7 +9,7 @@
 #include "creeper-qt/details/api/scope/theme.hh"             // IWYU pragma: keep
 #include "creeper-qt/details/api/scope/widget.hh"            // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -19,9 +19,12 @@ namespace creeper {
 
 class DropdownMenuItem : public QWidget, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(DropdownMenuItem)
+    Q_DISABLE_COPY_MOVE(DropdownMenuItem)
 
 public:
+    DropdownMenuItem();
+    ~DropdownMenuItem() override;
+
     struct ColorSpace {
         struct Tokens {
             QColor label_text;
@@ -88,6 +91,10 @@ protected:
 
     auto paintEvent(QPaintEvent*) -> void override;
     auto resizeEvent(QResizeEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace dropdown_menu_item::pro {

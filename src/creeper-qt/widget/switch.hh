@@ -9,7 +9,7 @@
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/token/switch_/defaults.hh"
 #include "creeper-qt/details/token/switch_/measurements.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -18,9 +18,10 @@
 namespace creeper {
 
 class Switch : public QAbstractButton, public DSL {
-    CREEPER_PIMPL_DEFINITION(Switch)
-
 public:
+    Switch();
+    ~Switch() override;
+
     using Measurements = token::switch_::Measurements;
     using Colors       = token::switch_::Colors;
     using Defaults     = token::switch_::Defaults;
@@ -62,6 +63,10 @@ protected:
 
     // 实现视觉效果
     auto paintEvent(QPaintEvent* event) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace switch_::pro {

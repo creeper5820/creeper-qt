@@ -31,11 +31,9 @@ struct ThemeManager::Impl {
     }
 };
 
-ThemeManager::ThemeManager()
-    : pimpl(std::make_unique<Impl>()) { }
+ThemeManager::ThemeManager() = default;
 
-ThemeManager::ThemeManager(const ThemePack& pack, ColorMode mode)
-    : pimpl(std::make_unique<Impl>()) {
+ThemeManager::ThemeManager(const ThemePack& pack, ColorMode mode) {
     pimpl->theme_pack = pack;
     pimpl->color_mode = mode;
 }

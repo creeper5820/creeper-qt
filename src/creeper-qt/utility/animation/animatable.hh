@@ -1,8 +1,10 @@
 #pragma once
 
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 
 #include <qwidget.h>
+
+#include <memory>
 
 namespace creeper {
 
@@ -14,15 +16,23 @@ struct ITransitionTask {
 };
 
 class Animatable {
-    CREEPER_PIMPL_DEFINITION(Animatable)
-
 public:
     explicit Animatable(QWidget& widget) noexcept;
+    ~Animatable();
+
+    Animatable(const Animatable&)            = delete;
+    Animatable(Animatable&&)                 = delete;
+    Animatable& operator=(const Animatable&) = delete;
+    Animatable& operator=(Animatable&&)      = delete;
 
     auto set_frame_rate(int hz) noexcept -> void;
     auto get_frame_rate() const noexcept -> int;
 
     auto push_transition_task(std::unique_ptr<ITransitionTask> task) noexcept -> void;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

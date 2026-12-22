@@ -122,8 +122,7 @@ struct DisplayBoard::Impl {
     }
 };
 
-DisplayBoard::DisplayBoard()
-    : pimpl(std::make_unique<Impl>()) { }
+DisplayBoard::DisplayBoard() = default;
 
 DisplayBoard::DisplayBoard(ThemeManager& manager)
     : DisplayBoard { } {

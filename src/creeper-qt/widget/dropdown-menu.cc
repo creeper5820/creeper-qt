@@ -534,7 +534,7 @@ private:
 
 DropdownMenu::DropdownMenu()
     : QWidget(nullptr, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
-    , pimpl { std::make_unique<Impl>(*this) } { }
+    , pimpl { std::in_place, *this } { }
 
 DropdownMenu::~DropdownMenu() = default;
 

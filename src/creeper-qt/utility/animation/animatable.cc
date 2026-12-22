@@ -43,7 +43,7 @@ struct Animatable::Impl {
 };
 
 Animatable::Animatable(QWidget& component) noexcept
-    : pimpl { std::make_unique<Impl>(component) } { }
+    : pimpl { std::in_place, component } { }
 
 Animatable::~Animatable() = default;
 

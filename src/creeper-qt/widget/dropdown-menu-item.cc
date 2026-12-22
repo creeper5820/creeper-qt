@@ -301,7 +301,7 @@ struct DropdownMenuItem::Impl {
 };
 
 DropdownMenuItem::DropdownMenuItem()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 DropdownMenuItem::~DropdownMenuItem() = default;
 

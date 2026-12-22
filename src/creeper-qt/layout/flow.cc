@@ -101,7 +101,7 @@ struct Flow::Impl {
 };
 
 Flow::Flow()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 Flow::~Flow() {
     while (auto item = Flow::takeAt(0))

@@ -6,16 +6,19 @@
 #include "creeper-qt/details/api/scope/widget.hh"            // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
 namespace creeper {
 
 class Slider : public QWidget, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(Slider)
+    Q_DISABLE_COPY_MOVE(Slider)
 
 public:
+    Slider();
+    ~Slider() override;
+
     struct ColorSpecs {
         struct Tokens {
             QColor value_indicator = Qt::black;
@@ -120,6 +123,10 @@ protected:
     auto mouseMoveEvent(QMouseEvent*) -> void override;
 
     auto paintEvent(QPaintEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace slider::pro {

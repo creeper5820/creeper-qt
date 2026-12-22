@@ -476,7 +476,7 @@ private:
 };
 
 BasicTextField::BasicTextField()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 BasicTextField::~BasicTextField() = default;
 

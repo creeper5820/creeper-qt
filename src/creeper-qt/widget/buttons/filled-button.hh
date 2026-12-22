@@ -10,7 +10,7 @@
 #include "creeper-qt/details/api/scope/widget.hh"    // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -19,9 +19,10 @@
 namespace creeper {
 
 class FilledButton : public QAbstractButton, public DSL {
-    CREEPER_PIMPL_DEFINITION(FilledButton);
-
 public:
+    FilledButton();
+    ~FilledButton() override;
+
     explicit FilledButton(auto&&... props)
         : FilledButton { } {
         construct_with(std::forward<decltype(props)>(props)...);
@@ -50,6 +51,10 @@ protected:
 
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

@@ -5,22 +5,27 @@
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/trait/widget.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 
 #include <qmainwindow.h>
 
 namespace creeper {
 
 class MainWindow : public QMainWindow, public DSL {
-    CREEPER_PIMPL_DEFINITION(MainWindow)
-
 public:
+    MainWindow();
+    ~MainWindow() override;
+
     using QMainWindow::QMainWindow;
 
     explicit MainWindow(auto&&... props)
         : MainWindow { } {
         construct_with(std::forward<decltype(props)>(props)...);
     }
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

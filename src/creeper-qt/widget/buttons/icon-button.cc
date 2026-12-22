@@ -350,7 +350,7 @@ private:
 };
 
 IconButton::IconButton()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 IconButton::~IconButton() = default;
 

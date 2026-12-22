@@ -32,16 +32,16 @@ struct Switch::Impl {
 
     Animatable animatable;
 
-    std::unique_ptr<TransitionValue<PidState<Eigen::Vector4d>>> track;
-    std::unique_ptr<TransitionValue<PidState<Eigen::Vector4d>>> handle;
-    std::unique_ptr<TransitionValue<PidState<Eigen::Vector4d>>> outline;
+    TransitionValue<PidState<Eigen::Vector4d>> track { animatable };
+    TransitionValue<PidState<Eigen::Vector4d>> handle { animatable };
+    TransitionValue<PidState<Eigen::Vector4d>> outline { animatable };
 
-    std::unique_ptr<TransitionValue<SpringState<double>>> position;
+    TransitionValue<SpringState<double>> position { animatable };
 
-    std::unique_ptr<TransitionValue<TweenState<double>>> hover;
-    std::unique_ptr<TransitionValue<TweenState<double>>> focus;
-    std::unique_ptr<TransitionValue<TweenState<double>>> press;
-    std::unique_ptr<TransitionValue<SpringState<double>>> press_expansion;
+    TransitionValue<TweenState<double>> hover { animatable };
+    TransitionValue<TweenState<double>> focus { animatable };
+    TransitionValue<TweenState<double>> press { animatable };
+    TransitionValue<SpringState<double>> press_expansion { animatable };
 
     explicit Impl(Switch& self) noexcept
         : animatable(self) {
@@ -50,45 +50,22 @@ struct Switch::Impl {
         const auto damping   = 2 * Defaults::kSpringFastSpatialDamping * std::sqrt(stiffness);
 
         const auto proportional_gain = damping / 2;
-        {
-            const auto make_state = [proportional_gain] {
-                auto state = std::make_shared<PidState<Eigen::Vector4d>>();
-
-                state->config.kp = proportional_gain;
-                state->config.ki = 0.0;
-                state->config.kd = 0.0;
-
-                return state;
-            };
-            track   = make_transition(animatable, make_state());
-            handle  = make_transition(animatable, make_state());
-            outline = make_transition(animatable, make_state());
+        for (auto* var : { &track, &handle, &outline }) {
+            auto& config = var->get_state().config;
+            config.kp    = proportional_gain;
+            config.ki    = 0.0;
+            config.kd    = 0.0;
         }
-        {
-            const auto make_state = [stiffness, damping] {
-                auto state = std::make_shared<SpringState<double>>();
-
-                state->config.k       = stiffness;
-                state->config.d       = damping;
-                state->config.epsilon = 1e-4;
-
-                return state;
-            };
-            position        = make_transition(animatable, make_state());
-            press_expansion = make_transition(animatable, make_state());
+        for (auto* var : { &position, &press_expansion }) {
+            auto& config   = var->get_state().config;
+            config.k       = stiffness;
+            config.d       = damping;
+            config.epsilon = 1e-4;
         }
-        {
-            const auto make_state = [] {
-                auto state = std::make_shared<TweenState<double>>();
-
-                state->config.duration = Defaults::kStateLayerDefaultDuration;
-                state->config.easing   = Defaults::kEasingLinearCubicBezier;
-
-                return state;
-            };
-            hover = make_transition(animatable, make_state());
-            focus = make_transition(animatable, make_state());
-            press = make_transition(animatable, make_state());
+        for (auto* var : { &hover, &focus, &press }) {
+            auto& config    = var->get_state().config;
+            config.duration = Defaults::kStateLayerDefaultDuration;
+            config.easing   = Defaults::kEasingLinearCubicBezier;
         }
 
         self.setCheckable(true);
@@ -128,10 +105,10 @@ struct Switch::Impl {
         self.setEnabled(!on);
 
         if (on) {
-            hover->transition_to(0.0);
-            focus->transition_to(0.0);
-            press->transition_to(0.0);
-            press_expansion->transition_to(0.0);
+            hover           = 0.0;
+            focus           = 0.0;
+            press           = 0.0;
+            press_expansion = 0.0;
         }
 
         update_switch_ui(self);
@@ -149,12 +126,12 @@ struct Switch::Impl {
         if (disabled) return;
 
         self.setCursor(Qt::PointingHandCursor);
-        hover->transition_to(1.0);
+        hover = 1.0;
         self.update();
     }
 
     void leave_event(Switch& self, const QEvent& event) {
-        hover->transition_to(0.0);
+        hover = 0.0;
         self.update();
     }
 
@@ -162,15 +139,15 @@ struct Switch::Impl {
         const auto keyboard =
             (event.reason() == Qt::TabFocusReason) || (event.reason() == Qt::BacktabFocusReason);
 
-        focus->get_state().config.duration =
+        focus.get_state().config.duration =
             keyboard ? Defaults::kStateLayerFocusInDuration : Defaults::kStateLayerDefaultDuration;
-        focus->transition_to(keyboard ? 1.0 : 0.0);
+        focus = keyboard ? 1.0 : 0.0;
         self.update();
     }
 
     void focus_out_event(Switch& self, const QFocusEvent& event) {
-        focus->get_state().config.duration = Defaults::kStateLayerDefaultDuration;
-        focus->transition_to(0.0);
+        focus.get_state().config.duration = Defaults::kStateLayerDefaultDuration;
+        focus                             = 0.0;
         self.update();
     }
 
@@ -178,20 +155,20 @@ struct Switch::Impl {
         if (event.button() != Qt::LeftButton) return;
         if (disabled) return;
 
-        press->get_state().config.duration = Defaults::kFadeInDuration;
-        press->transition_to(1.0);
+        press.get_state().config.duration = Defaults::kFadeInDuration;
+        press                             = 1.0;
 
-        press_expansion->snap_to(1.0);
+        press_expansion.snap_to(1.0);
         self.update();
     }
 
     void mouse_release_event(Switch& self, const QMouseEvent& event) {
         if (event.button() != Qt::LeftButton) return;
 
-        press->get_state().config.duration = Defaults::kFadeOutDuration;
-        press->transition_to(0.0);
+        press.get_state().config.duration = Defaults::kFadeOutDuration;
+        press                             = 0.0;
 
-        press_expansion->transition_to(0.0);
+        press_expansion = 0.0;
         self.update();
     }
 
@@ -209,8 +186,8 @@ struct Switch::Impl {
         const auto handle_radius_checked   = measurements.thumb_diameter.value / 2;
         const auto handle_radius_pressed   = measurements.pressed_thumb_diameter.value / 2;
 
-        const auto check_progress = double { *position };
-        const auto press_progress = std::clamp(double { *press_expansion }, 0.0, 1.0);
+        const auto check_progress = double { position };
+        const auto press_progress = std::clamp(double { press_expansion }, 0.0, 1.0);
 
         const auto handle_radius_base =
             std::lerp(handle_radius_unchecked, handle_radius_checked, check_progress);
@@ -228,9 +205,9 @@ struct Switch::Impl {
         auto focus_color = colors.state_layer_color;
         auto press_color = colors.state_layer_color;
 
-        hover_color.setAlphaF(Defaults::kHoverStateLayerOpacity * *hover);
-        focus_color.setAlphaF(Defaults::kFocusStateLayerOpacity * *focus);
-        press_color.setAlphaF(Defaults::kPressedStateLayerOpacity * *press);
+        hover_color.setAlphaF(Defaults::kHoverStateLayerOpacity * hover);
+        focus_color.setAlphaF(Defaults::kFocusStateLayerOpacity * focus);
+        press_color.setAlphaF(Defaults::kPressedStateLayerOpacity * press);
 
         const auto size_track  = QSizeF { track_width, track_height };
         const auto size_handle = QSizeF { handle_radius * 2, handle_radius * 2 };
@@ -253,9 +230,9 @@ struct Switch::Impl {
                 },
                 Rect {
                   .size  = size_track,
-                  .color = from_vector4(*track),
+                  .color = from_vector4(track),
 
-                  .outline_color = from_vector4(*outline),
+                  .outline_color = from_vector4(outline),
                   .outline_width = outline_width,
 
                   .radius_tl = track_radius,
@@ -275,7 +252,7 @@ struct Switch::Impl {
                     },
                     Ellipse {
                       .size  = size_handle,
-                      .color = from_vector4(*handle),
+                      .color = from_vector4(handle),
                     },
                     Ellipse {
                       .size  = size_layer,
@@ -298,38 +275,30 @@ struct Switch::Impl {
 
 private:
     auto update_switch_ui(Switch& self) -> void {
-
-        // 轨道颜色动画
-        const auto track_target = disabled
-            ? (checked ? colors.disabled_checked_track_color
-                       : colors.disabled_unchecked_track_color)
-            : (checked ? colors.checked_track_color : colors.unchecked_track_color);
-        track->transition_to(from_color(track_target));
-
-        // 指示器颜色动画
-        const auto handle_target = disabled
-            ? (checked ? colors.disabled_checked_thumb_color
-                       : colors.disabled_unchecked_thumb_color)
-            : (checked ? colors.checked_thumb_color : colors.unchecked_thumb_color);
-        handle->transition_to(from_color(handle_target));
-
-        // 外边框颜色动画
-        const auto outline_target = disabled
-            ? (checked ? colors.disabled_checked_border_color
-                       : colors.disabled_unchecked_border_color)
-            : (checked ? colors.checked_border_color : colors.unchecked_border_color);
-        outline->transition_to(from_color(outline_target));
+        if (disabled) {
+            track   = from_color(checked ? colors.disabled_checked_track_color
+                                         : colors.disabled_unchecked_track_color);
+            handle  = from_color(checked ? colors.disabled_checked_thumb_color
+                                         : colors.disabled_unchecked_thumb_color);
+            outline = from_color(checked ? colors.disabled_checked_border_color
+                                         : colors.disabled_unchecked_border_color);
+        } else {
+            track = from_color(checked ? colors.checked_track_color : colors.unchecked_track_color);
+            handle =
+                from_color(checked ? colors.checked_thumb_color : colors.unchecked_thumb_color);
+            outline =
+                from_color(checked ? colors.checked_border_color : colors.unchecked_border_color);
+        }
 
         // 运动动画
-        const auto position_target = checked ? kPositionChecked : kPositionUnchecked;
-        position->transition_to(position_target);
+        position = checked ? kPositionChecked : kPositionUnchecked;
 
         self.update();
     }
 };
 
 Switch::Switch()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 Switch::~Switch() = default;
 

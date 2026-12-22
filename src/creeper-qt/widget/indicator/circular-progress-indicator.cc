@@ -115,7 +115,7 @@ struct CircularProgressIndicator::Impl {
 };
 
 CircularProgressIndicator::CircularProgressIndicator()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 CircularProgressIndicator::~CircularProgressIndicator() = default;
 

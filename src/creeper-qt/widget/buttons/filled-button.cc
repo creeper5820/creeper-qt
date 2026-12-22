@@ -125,7 +125,7 @@ private:
 };
 
 FilledButton::FilledButton()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 FilledButton::~FilledButton() = default;
 

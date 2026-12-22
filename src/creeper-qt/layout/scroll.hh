@@ -6,6 +6,7 @@
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/trait/widget.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 #include "creeper-qt/widget/widget.hh"
 
@@ -113,10 +114,16 @@ using namespace api::scope::widget;
 namespace creeper::scrollable::details {
 
 class Scrollable : public QWidget {
-    CREEPER_PIMPL_DEFINITION(Scrollable)
+public:
+    Scrollable();
+    ~Scrollable() override;
 
 protected:
     auto paintEvent(QPaintEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

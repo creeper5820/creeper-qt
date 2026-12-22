@@ -3,16 +3,17 @@
 #include "creeper-qt/details/api/scope/common.hh" // IWYU pragma: keep
 #include "creeper-qt/details/api/scope/layout.hh" // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 
 #include <qlayout.h>
 
 namespace creeper {
 
 class Flow : public QLayout, public DSL {
-    CREEPER_PIMPL_DEFINITION(Flow)
-
 public:
+    Flow();
+    ~Flow() override;
+
     using Item = QLayoutItem;
 
     explicit Flow(auto&&... props)
@@ -42,6 +43,10 @@ public:
 
     auto setRowLimit(int) noexcept -> void;
     auto rowLimit() const noexcept -> int;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

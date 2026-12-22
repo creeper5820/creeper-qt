@@ -6,16 +6,17 @@
 #include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/content-scale.hh"
 #include "creeper-qt/utility/painter-resource.hh"
 
 namespace creeper {
 
 class Image : public QWidget, public DSL {
-    CREEPER_PIMPL_DEFINITION(Image)
-
 public:
+    Image();
+    ~Image() override;
+
     explicit Image(auto&&... props)
         : Image { } {
         construct_with(std::forward<decltype(props)>(props)...);
@@ -37,6 +38,10 @@ public:
 protected:
     auto paintEvent(QPaintEvent*) -> void override;
     auto resizeEvent(QResizeEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace image::pro {

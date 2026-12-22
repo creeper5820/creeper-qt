@@ -6,7 +6,7 @@
 #include "creeper-qt/details/api/scope/widget.hh"  // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -16,9 +16,10 @@
 namespace creeper {
 
 class IconButton : public QAbstractButton, public DSL {
-    CREEPER_PIMPL_DEFINITION(IconButton);
-
 public:
+    IconButton();
+    ~IconButton() override;
+
     enum class Types { DEFAULT, TOGGLE_UNSELECTED, TOGGLE_SELECTED };
 
     enum class Shape { DEFAULT_ROUND, SQUARE };
@@ -87,6 +88,10 @@ protected:
     auto leaveEvent(QEvent*) -> void override;
 
     auto paintEvent(QPaintEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace icon_button::pro {

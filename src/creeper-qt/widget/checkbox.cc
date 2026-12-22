@@ -411,7 +411,7 @@ struct Checkbox::Impl {
 };
 
 Checkbox::Checkbox()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 Checkbox::~Checkbox() = default;
 

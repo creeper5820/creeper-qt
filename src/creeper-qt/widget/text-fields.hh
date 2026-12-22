@@ -8,7 +8,7 @@
 #include "creeper-qt/details/api/scope/widget.hh"            // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -21,12 +21,15 @@ class OutlinedTextField;
 
 class BasicTextField : public QLineEdit, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(BasicTextField);
+    Q_DISABLE_COPY_MOVE(BasicTextField)
 
     friend FilledTextField;
     friend OutlinedTextField;
 
 public:
+    BasicTextField();
+    ~BasicTextField() override;
+
     struct ColorSpecs {
         struct Tokens {
             QColor container;
@@ -118,6 +121,10 @@ protected:
     void focusOutEvent(QFocusEvent*) override;
 
     void mousePressEvent(QMouseEvent*) override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 class FilledTextField : public BasicTextField {

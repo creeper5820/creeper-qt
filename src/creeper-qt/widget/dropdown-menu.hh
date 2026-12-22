@@ -7,7 +7,7 @@
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/trait/widget.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
 namespace creeper {
@@ -20,9 +20,12 @@ namespace creeper {
 /// 关闭菜单。
 class DropdownMenu : public QWidget, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(DropdownMenu);
+    Q_DISABLE_COPY_MOVE(DropdownMenu)
 
 public:
+    DropdownMenu();
+    ~DropdownMenu() override;
+
     explicit DropdownMenu(auto&&... props)
         : DropdownMenu { } {
         construct_with(std::forward<decltype(props)>(props)...);
@@ -66,6 +69,9 @@ protected:
     auto keyPressEvent(QKeyEvent*) -> void override;
 
 private:
+    struct Impl;
+    Indirect<Impl> pimpl;
+
     template <widget_pointer_trait W>
     friend auto dsl_invoke(DropdownMenu& self, W widget) {
         self.addItem(widget);

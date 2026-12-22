@@ -7,18 +7,23 @@
 #include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/trait/widget.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 
 namespace creeper {
 
 class LazyLayout : public QWidget, public DSL {
-    CREEPER_PIMPL_DEFINITION(LazyLayout)
-
 public:
+    LazyLayout();
+    ~LazyLayout() override;
+
     explicit LazyLayout(auto&&... props)
         : LazyLayout { } {
         construct_with(std::forward<decltype(props)>(props)...);
     }
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 class LazyColumn : public LazyLayout {

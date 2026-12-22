@@ -38,6 +38,6 @@ auto Scrollable::paintEvent(QPaintEvent*) -> void {
 }
 
 Scrollable::Scrollable()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 Scrollable::~Scrollable() = default;

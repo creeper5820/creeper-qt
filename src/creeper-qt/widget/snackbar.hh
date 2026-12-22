@@ -9,7 +9,7 @@
 #include "creeper-qt/details/token/snackbar/defaults.hh"
 #include "creeper-qt/details/token/snackbar/measurements.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -23,9 +23,12 @@ enum class SnackbarResult { DISMISSED, ACTION_PERFORMED };
 /// 外层带 `snackbar_padding` 外边距；只负责外观与交互，不负责显示时长与进出场。
 class Snackbar : public QWidget, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(Snackbar)
+    Q_DISABLE_COPY_MOVE(Snackbar)
 
 public:
+    Snackbar();
+    ~Snackbar() override;
+
     using Measurements = token::snackbar::Measurements;
     using Colors       = token::snackbar::Colors;
     using Defaults     = token::snackbar::Defaults;
@@ -79,6 +82,10 @@ protected:
     auto keyReleaseEvent(QKeyEvent* event) -> void override;
 
     auto paintEvent(QPaintEvent* event) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace snackbar::pro {

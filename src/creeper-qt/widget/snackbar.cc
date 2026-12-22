@@ -182,7 +182,7 @@ struct Snackbar::Impl {
 
     Font supporting_font;
     Font action_font;
-    Paragraph paragraph;
+    mutable Paragraph paragraph;
 
     QPointer<Elevation> elevation = new Elevation { Defaults::kContainerElevation };
 
@@ -260,7 +260,7 @@ struct Snackbar::Impl {
         return QSize { std::max(visual.width(), target), std::max(visual.height(), target) };
     }
 
-    auto compute(int widget_width) -> Geometry {
+    auto compute(int widget_width) const -> Geometry {
         const auto margin    = measurements.snackbar_padding.px();
         const auto available = std::max(widget_width - 2 * margin, 0);
         const auto max_width = measurements.container_max_width.px();
@@ -363,17 +363,17 @@ struct Snackbar::Impl {
             + dismiss_touch_size().width() + extra + end;
     }
 
-    auto size_hint() -> QSize {
+    auto size_hint() const -> QSize {
         const auto width = preferred_width();
         return QSize { width, compute(width).height };
     }
 
     /// @note 高度交给 heightForWidth，这里只给最宽时的高度，避免布局按最窄宽度累计出过高的最小高度
-    auto minimum_size_hint() -> QSize {
+    auto minimum_size_hint() const -> QSize {
         return QSize { minimum_width(), compute(preferred_width()).height };
     }
 
-    auto height_for_width(int width) -> int {
+    auto height_for_width(int width) const -> int {
         return compute(width).height;
     }
 
@@ -722,7 +722,7 @@ struct Snackbar::Impl {
 };
 
 Snackbar::Snackbar()
-    : pimpl(std::make_unique<Impl>(*this)) { }
+    : pimpl { std::in_place, *this } { }
 
 Snackbar::~Snackbar() = default;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/theme/color-scheme.hh"
 
 #include <qwidget.h>
@@ -15,9 +15,15 @@ struct ThemePack {
 };
 
 class ThemeManager {
-    CREEPER_PIMPL_DEFINITION(ThemeManager)
 public:
+    ThemeManager();
     explicit ThemeManager(const ThemePack& pack, ColorMode mode = ColorMode::LIGHT);
+    ~ThemeManager();
+
+    ThemeManager(const ThemeManager&)            = delete;
+    ThemeManager(ThemeManager&&)                 = delete;
+    ThemeManager& operator=(const ThemeManager&) = delete;
+    ThemeManager& operator=(ThemeManager&&)      = delete;
 
     void applyTheme() const;
 
@@ -61,6 +67,10 @@ public:
     ColorMode colorMode() const;
 
     ColorScheme colorScheme() const;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 }

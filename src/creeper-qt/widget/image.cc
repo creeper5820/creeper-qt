@@ -103,7 +103,7 @@ public:
 using namespace creeper;
 
 Image::Image()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 Image::~Image() = default;
 

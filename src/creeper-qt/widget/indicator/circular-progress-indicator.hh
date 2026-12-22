@@ -5,7 +5,7 @@
 #include "creeper-qt/details/api/scope/widget.hh" // IWYU pragma: keep
 #include "creeper-qt/details/dsl/core.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
 #include <qwidget.h>
@@ -13,9 +13,10 @@
 namespace creeper {
 
 class CircularProgressIndicator : public QWidget, public DSL {
-    CREEPER_PIMPL_DEFINITION(CircularProgressIndicator);
-
 public:
+    CircularProgressIndicator();
+    ~CircularProgressIndicator() override;
+
     explicit CircularProgressIndicator(auto&&... props)
         : CircularProgressIndicator { } {
         construct_with(std::forward<decltype(props)>(props)...);
@@ -38,6 +39,10 @@ public:
 
 protected:
     auto paintEvent(QPaintEvent*) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace circular_progress_indicator::pro {

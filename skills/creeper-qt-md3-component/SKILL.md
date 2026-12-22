@@ -24,7 +24,7 @@ description: 在 creeper-qt 中按 Material Design 3 规格实现或审查组件
 ## 1. 骨架
 
 - 继承最贴近语义的 Qt 基类（选择→`QAbstractButton`，展示→`QWidget`，输入→`QLineEdit`）+ `DSL`。
-- `CREEPER_PIMPL_DEFINITION`；声明式构造 `explicit Xxx(auto&&... props) : Xxx{} { construct_with(...); }`。
+- `struct Impl; Indirect<Impl> pimpl;` + 显式声明 `Xxx();` 与 `~Xxx() override;`（带 `Q_OBJECT` 时加 `Q_DISABLE_COPY_MOVE(Xxx)`）；声明式构造 `explicit Xxx(auto&&... props) : Xxx{} { construct_with(...); }`。
 - `pro` 命名空间是完整入口（本组件 prop + `api::scope::*`）。
 - `Impl` 定义放在 `.cc`（不放 `.impl.hh`）。
 

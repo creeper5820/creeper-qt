@@ -11,7 +11,7 @@
 #include "creeper-qt/details/token/checkbox/defaults.hh"
 #include "creeper-qt/details/token/checkbox/measurements.hh"
 #include "creeper-qt/details/wrapper/forward-prop.hh"
-#include "creeper-qt/details/wrapper/pimpl.hh"
+#include "creeper-qt/details/wrapper/indirect.hh"
 #include "creeper-qt/utility/qt_wrapper/enter-event.hh"
 #include "creeper-qt/utility/theme/theme.hh"
 
@@ -24,9 +24,12 @@ namespace creeper {
 /// 支持未选 / 选中 / 半选三态，可禁用、可配颜色。
 class Checkbox : public QAbstractButton, public DSL {
     Q_OBJECT
-    CREEPER_PIMPL_DEFINITION(Checkbox)
+    Q_DISABLE_COPY_MOVE(Checkbox)
 
 public:
+    Checkbox();
+    ~Checkbox() override;
+
     enum class CheckState {
         UNSELECTED,    ///< 未选中
         SELECTED,      ///< 已选中
@@ -76,6 +79,10 @@ protected:
     auto mouseReleaseEvent(QMouseEvent* event) -> void override;
 
     auto paintEvent(QPaintEvent* event) -> void override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 namespace checkbox::pro {

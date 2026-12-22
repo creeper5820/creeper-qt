@@ -37,6 +37,11 @@ target_compile_features(co-lifecycle PRIVATE cxx_std_23)
 target_include_directories(co-lifecycle PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 add_test(NAME co-lifecycle COMMAND co-lifecycle)
 
+add_executable(indirect utility/indirect.cc)
+target_compile_features(indirect PRIVATE cxx_std_23)
+target_include_directories(indirect PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+add_test(NAME indirect COMMAND indirect)
+
 # 逐组件属性实例化测试（每个 props/*.cc 一个 OBJECT 目标，仅编译，不链接运行）
 file(GLOB CREEPER_QT_PROP_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/props/*.cc")
 foreach(prop_test IN LISTS CREEPER_QT_PROP_TESTS)

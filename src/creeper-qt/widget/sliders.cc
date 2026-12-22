@@ -290,7 +290,7 @@ private:
 };
 
 Slider::Slider()
-    : pimpl { std::make_unique<Impl>(*this) } { }
+    : pimpl { std::in_place, *this } { }
 
 Slider::~Slider() = default;
 

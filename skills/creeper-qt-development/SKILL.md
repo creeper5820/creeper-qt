@@ -42,9 +42,10 @@ description: creeper-qt 的代码与组件开发规范：组件结构、绘制�
 namespace creeper {
 
 class Xxx : public QWidget, public DSL {
-    CREEPER_PIMPL_DEFINITION(Xxx);
-
 public:
+    Xxx();
+    ~Xxx() override;
+
     explicit Xxx(auto&&... props)
         : Xxx { } {
         construct_with(std::forward<decltype(props)>(props)...);
@@ -57,6 +58,10 @@ public:
 
 protected:
     void paintEvent(QPaintEvent*) override;
+
+private:
+    struct Impl;
+    Indirect<Impl> pimpl;
 };
 
 // 声明式属性入口：本组件新增 prop + 适用的共享 scope
