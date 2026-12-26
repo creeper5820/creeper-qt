@@ -49,10 +49,10 @@ public:
         : animatable { animatable }
         , state { std::move(state) } { }
 
-    explicit TransitionValue(Animatable& animatable) noexcept
-        requires std::default_initializable<State>
-        : animatable { animatable }
-        , state { std::make_shared<State>() } { }
+    template <typename... Args>
+        requires std::constructible_from<State, Args...>
+    explicit TransitionValue(Animatable& animatable, Args&&... args) noexcept
+        : TransitionValue { animatable, make_state(std::forward<Args>(args)...) } { }
 
     auto get_state() const noexcept -> State& {
         return *state;
@@ -68,6 +68,11 @@ public:
 
     operator T() const noexcept {
         return state->get_value();
+    }
+
+    auto operator=(const T& to) noexcept -> TransitionValue& {
+        transition_to(to);
+        return *this;
     }
 
     auto transition_to(const T& to) noexcept -> void {
